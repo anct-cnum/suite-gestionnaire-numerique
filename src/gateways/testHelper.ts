@@ -605,6 +605,7 @@ function groupementRecordFactory(
   return {
     id: 10,
     nom: 'Hubikoop',
+    type: 'hub',
     ...override,
   }
 }

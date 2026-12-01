@@ -1,4 +1,5 @@
 import { reportLoaderError } from './shared/sentryErrorReporter'
+import { structuresDuReseau } from './shared/structuresDuReseau'
 import { Prisma } from '../../prisma/generated/client'
 import prisma from '../../prisma/prismaClient'
 import departements from '../../ressources/departements.json'
@@ -131,18 +132,20 @@ export class PrismaListeAidantsMediateursLoader implements ListeAidantsMediateur
       )`
     }
 
-    if (scopeFiltre.type === 'structure') {
+    if (scopeFiltre.type === 'reseau' || scopeFiltre.type === 'structure') {
+      const structures =
+        scopeFiltre.type === 'reseau' ? structuresDuReseau(scopeFiltre.id) : Prisma.sql`${scopeFiltre.id}`
       const filtreEmploiStructure = anciens ? Prisma.empty : Prisma.sql`AND pae.est_active = true`
       return Prisma.sql`personnes_dans_scope AS (
         SELECT pe.id
         FROM min.personne_enrichie pe
         WHERE (pe.est_actuellement_mediateur_en_poste = true OR pe.est_actuellement_aidant_numerique_en_poste = true)
           AND (
-            pe.structure_employeuse_id = ${scopeFiltre.id}
+            pe.structure_employeuse_id IN (${structures})
             OR EXISTS (
               SELECT 1 FROM main.personne_affectations_emploi pae
               WHERE pae.personne_id = pe.id
-                AND pae.structure_administrative_id = ${scopeFiltre.id}
+                AND pae.structure_administrative_id IN (${structures})
                 ${filtreEmploiStructure}
             )
           )

@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { PrismaListeStructuresLoader } from './PrismaListeStructuresLoader'
-import { creerUneStructure, creerUnUtilisateur } from './testHelper'
+import { creerUneStructure, creerUnGroupement, creerUnUtilisateur } from './testHelper'
 import prisma from '../../prisma/prismaClient'
 import { epochTime } from '@/shared/testHelper'
 import {
@@ -12,7 +12,11 @@ import {
 
 describe('liste structures loader', () => {
   beforeAll(async () => {
+    // Même verrou que les fichiers qui valident des structures en base (fusion) : sans lui, ce nettoyage
+    // échoue si l'une d'elles porte un rattachement ou une appartenance au même moment.
+    await prisma.$queryRaw`SELECT pg_advisory_lock(420001)::text`
     await prisma.main_structure_administrative.deleteMany()
+    await prisma.$queryRaw`SELECT pg_advisory_unlock(420001)`
   })
 
   beforeEach(async () => prisma.$queryRaw`START TRANSACTION`)
@@ -46,6 +50,42 @@ describe('liste structures loader', () => {
 
       // THEN
       expect(nomsDesStructures(readModel)).toStrictEqual(['Ma structure'])
+    })
+
+    it('en scope réseau, seules les structures rattachées et non détachées sont visibles', async () => {
+      // GIVEN
+      await creerUnGroupement({ id: 21, nom: 'La Poste', type: 'grand_reseau' })
+      await creerUnGroupement({ id: 22, nom: 'UNAF', type: 'grand_reseau' })
+      await creerUneStructure({ departementCode: '69', id: 1, nom: 'Rattachée' })
+      await creerUneStructure({ departementCode: '75', id: 2, nom: 'Détachée' })
+      await creerUneStructure({ departementCode: '75', id: 3, nom: 'Autre réseau' })
+      await creerUneStructure({ departementCode: '75', id: 4, nom: 'Sans réseau' })
+      await prisma.groupementStructureRecord.createMany({
+        data: [
+          { groupementId: 21, origine: 'import', structureAdministrativeId: 1 },
+          { detacheLe: epochTime, groupementId: 21, origine: 'import', structureAdministrativeId: 2 },
+          { groupementId: 22, origine: 'import', structureAdministrativeId: 3 },
+        ],
+      })
+
+      // WHEN
+      const readModel = await new PrismaListeStructuresLoader().get(
+        filtres({ scopeFiltre: { id: 21, type: 'reseau' } })
+      )
+
+      // THEN
+      expect(nomsDesStructures(readModel)).toStrictEqual(['Rattachée'])
+    })
+
+    it('en scope réseau sans groupement, aucune structure n’est visible', async () => {
+      // GIVEN
+      await creerUneStructure({ departementCode: '69', id: 1, nom: 'Structure Rhône' })
+
+      // WHEN
+      const readModel = await new PrismaListeStructuresLoader().get(filtres({ scopeFiltre: { id: 0, type: 'reseau' } }))
+
+      // THEN
+      expect(nomsDesStructures(readModel)).toStrictEqual([])
     })
 
     it('en scope national, toutes les structures sont visibles sauf les structures supprimées', async () => {

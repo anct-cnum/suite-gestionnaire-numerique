@@ -14,35 +14,38 @@ import { ResultAsync } from '@/use-cases/CommandHandler'
 import { InviterUnUtilisateur } from '@/use-cases/commands/InviterUnUtilisateur'
 
 export async function inviterUnUtilisateurAction(actionParams: ActionParams): ResultAsync<ReadonlyArray<string>> {
-  return avecJournalisationMin(async () => {
-    const validationResult = validator.safeParse(actionParams)
+  return avecJournalisationMin(
+    async () => {
+      const validationResult = validator.safeParse(actionParams)
 
-    if (validationResult.error) {
-      return validationResult.error.issues.map(({ message }) => message)
-    }
+      if (validationResult.error) {
+        return validationResult.error.issues.map(({ message }) => message)
+      }
 
-    const message = await new InviterUnUtilisateur(
-      new PrismaUtilisateurRepository(prisma.utilisateurRecord),
-      emailInvitationGatewayFactory,
-      new Date(),
-      new PrismaMembreLoader()
-    ).handle({
-      email: validationResult.data.email,
-      nom: validationResult.data.nom,
-      prenom: validationResult.data.prenom,
-      role: validationResult.data.role
-        ? {
-            codeOrganisation: validationResult.data.codeOrganisation,
-            type: validationResult.data.role,
-          }
-        : undefined,
-      uidUtilisateurCourant: await getSessionUtilisateurId(),
-    })
+      const message = await new InviterUnUtilisateur(
+        new PrismaUtilisateurRepository(prisma.utilisateurRecord),
+        emailInvitationGatewayFactory,
+        new Date(),
+        new PrismaMembreLoader()
+      ).handle({
+        email: validationResult.data.email,
+        nom: validationResult.data.nom,
+        prenom: validationResult.data.prenom,
+        role: validationResult.data.role
+          ? {
+              codeOrganisation: validationResult.data.codeOrganisation,
+              type: validationResult.data.role,
+            }
+          : undefined,
+        uidUtilisateurCourant: await getSessionUtilisateurId(),
+      })
 
-    revalidatePath(validationResult.data.path)
+      revalidatePath(validationResult.data.path)
 
-    return [message]
-  })
+      return [message]
+    },
+    { ouverteAuxGroupements: true }
+  )
 }
 
 type ActionParams = Readonly<{

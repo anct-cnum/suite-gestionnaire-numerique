@@ -1,4 +1,5 @@
 import { buildLieuxDansScopeCte } from './shared/lieuxDansScope'
+import { structuresDuReseau } from './shared/structuresDuReseau'
 import { Prisma } from '../../prisma/generated/client'
 import prisma from '../../prisma/prismaClient'
 import { bornesFraicheur } from '@/shared/fraicheur'
@@ -56,8 +57,11 @@ export class PrismaListeLieuxInclusionLoader implements RecupererLieuxInclusionP
   }
 
   // Un lieu peut être mutualisé entre plusieurs structures : ne compter que les accompagnements
-  // de la structure du gestionnaire, pas ceux des autres structures présentes au même lieu.
+  // de la structure du gestionnaire (ou de celles de son réseau), pas ceux des autres structures présentes au même lieu.
   private buildFiltreEmployeuseActivites(filtres: FiltresListeLieux): Prisma.Sql {
+    if (filtres.scopeFiltre.type === 'reseau') {
+      return Prisma.sql`AND act.structure_employeuse_main_id IN (${structuresDuReseau(filtres.scopeFiltre.id)})`
+    }
     return filtres.scopeFiltre.type === 'structure'
       ? Prisma.sql`AND act.structure_employeuse_main_id = ${filtres.scopeFiltre.id}`
       : Prisma.empty

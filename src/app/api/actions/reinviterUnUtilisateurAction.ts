@@ -12,26 +12,29 @@ import { ResultAsync } from '@/use-cases/CommandHandler'
 import { ReinviterUnUtilisateur } from '@/use-cases/commands/ReinviterUnUtilisateur'
 
 export async function reinviterUnUtilisateurAction(actionParams: ActionParams): ResultAsync<ReadonlyArray<string>> {
-  return avecJournalisationMin(async () => {
-    const validationResult = validator.safeParse(actionParams)
+  return avecJournalisationMin(
+    async () => {
+      const validationResult = validator.safeParse(actionParams)
 
-    if (validationResult.error) {
-      return validationResult.error.issues.map(({ message }) => message)
-    }
+      if (validationResult.error) {
+        return validationResult.error.issues.map(({ message }) => message)
+      }
 
-    const message = await new ReinviterUnUtilisateur(
-      new PrismaUtilisateurRepository(prisma.utilisateurRecord),
-      emailInvitationGatewayFactory,
-      new Date()
-    ).handle({
-      uidUtilisateurAReinviter: actionParams.uidUtilisateurAReinviter,
-      uidUtilisateurCourant: await getSessionUtilisateurId(),
-    })
+      const message = await new ReinviterUnUtilisateur(
+        new PrismaUtilisateurRepository(prisma.utilisateurRecord),
+        emailInvitationGatewayFactory,
+        new Date()
+      ).handle({
+        uidUtilisateurAReinviter: actionParams.uidUtilisateurAReinviter,
+        uidUtilisateurCourant: await getSessionUtilisateurId(),
+      })
 
-    revalidatePath(validationResult.data.path)
+      revalidatePath(validationResult.data.path)
 
-    return [message]
-  })
+      return [message]
+    },
+    { ouverteAuxGroupements: true }
+  )
 }
 
 type ActionParams = Readonly<{

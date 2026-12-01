@@ -11,10 +11,12 @@ import { Prisma } from '../../../prisma/generated/client'
 //   - clientTransaction : client de la transaction en cours (posé par journaliserTransaction) — les lectures
 //     auxiliaires de l'extension doivent passer par lui pour ne pas consommer une 2ᵉ connexion du pool
 //     (deadlock avec connection_limit=1) et pour voir les écritures non commitées de la transaction
+//   - ouverteAuxGroupements : l'action reste permise à un gestionnaire de groupement, sinon en lecture seule (#2372)
 export type ContexteJournalisationMin = {
   actorId: null | number | undefined
   bufferTransaction: Array<EvenementMinComplet> | null
   clientTransaction: null | Prisma.TransactionClient
+  ouverteAuxGroupements: boolean
   resoudreSub(): Promise<string | undefined>
   runId: string
 }

@@ -35,6 +35,7 @@ export function renderComponent(
     changerMaRegionAction: vi.fn(),
     changerMaStructureAction: vi.fn(),
     changerMonDepartementAction: vi.fn(),
+    changerMonGroupementAction: vi.fn(),
     changerMonRoleAction: vi.fn(),
     creerUnLieuInclusionAction: vi.fn(),
     deciderAppariementLieuAction: vi.fn(),

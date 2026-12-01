@@ -94,6 +94,21 @@ describe('récupérer territoire utilisateur', () => {
       type: 'departement',
     })
   })
+
+  it.each([
+    { attendu: ['18', '28'], groupementId: 16, intention: 'le territoire de son hub' },
+    { attendu: [], groupementId: null, intention: 'aucun territoire sans groupement' },
+  ])("quand l'utilisateur est gestionnaire groupement alors il a $intention", async ({ attendu, groupementId }) => {
+    // GIVEN
+    const utilisateur = createUtilisateurReadModel({ groupementId, role: 'gestionnaire_groupement' })
+    const queryHandler = new RecupererTerritoireUtilisateur(new TerritoireDepartementsLoaderStub())
+
+    // WHEN
+    const territoire = await queryHandler.handle(utilisateur)
+
+    // THEN
+    expect(territoire).toStrictEqual<TerritoireReadModel>({ codes: attendu, type: 'departement' })
+  })
 })
 
 function createUtilisateurReadModel(
@@ -148,5 +163,9 @@ class TerritoireDepartementsLoaderStub implements TerritoireDepartementsLoader {
 
   async getDepartementCodeByStructureId(): Promise<null | string> {
     return Promise.resolve(this.#departementCode)
+  }
+
+  async getDepartementsByGroupementId(): Promise<ReadonlyArray<string>> {
+    return Promise.resolve(['18', '28'])
   }
 }

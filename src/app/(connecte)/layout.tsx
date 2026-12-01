@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { PropsWithChildren, ReactElement, Suspense } from 'react'
 import { ToastContainer } from 'react-toastify'
 
+import EspaceGroupementFerme from '@/components/EspaceGroupementFerme/EspaceGroupementFerme'
 import ClientContext from '@/components/shared/ClientContext'
 import DateProvider from '@/components/shared/DateProvider'
 import SpinnerSimple from '@/components/shared/Spinner/SpinnerSimple'
@@ -13,6 +14,7 @@ import { Roles } from '@/domain/Role'
 import { getSession, getSessionUtilisateurId } from '@/gateways/NextAuthAuthentificationGateway'
 import { PrismaMembreLoader } from '@/gateways/PrismaMembreLoader'
 import { PrismaUtilisateurLoader } from '@/gateways/PrismaUtilisateurLoader'
+import { EspaceGroupementFermeError } from '@/gateways/shared/accesGroupement'
 import { createSessionUtilisateurPresenter } from '@/presenters/sessionUtilisateurPresenter'
 import config from '@/use-cases/config.json'
 import { RecupererTerritoireUtilisateur } from '@/use-cases/queries/RecupererTerritoireUtilisateur'
@@ -28,7 +30,18 @@ export default async function Layout({ children }: Readonly<PropsWithChildren>):
   try {
     const utilisateurLoader = new PrismaUtilisateurLoader()
     utilisateurReadModel = await utilisateurLoader.findById(await getSessionUtilisateurId())
-  } catch {
+  } catch (error) {
+    if (error instanceof EspaceGroupementFermeError) {
+      return (
+        <>
+          <LienEvitement />
+          <main className="fr-container--fluid" id="content">
+            <EspaceGroupementFerme />
+          </main>
+          <PiedDePage />
+        </>
+      )
+    }
     redirect('/api/auth/signout?callbackUrl=/connexion')
   }
 

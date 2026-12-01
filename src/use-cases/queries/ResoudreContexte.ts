@@ -2,6 +2,7 @@ import { RoleUtilisateur, UnUtilisateurReadModel } from './shared/UnUtilisateurR
 
 export interface ScopeLoader {
   getDepartementCodeByStructureId(structureId: number): Promise<null | string>
+  getDepartementsByGroupementId(groupementId: number): Promise<ReadonlyArray<string>>
   getDepartementsByRegionCode(codeRegion: string): Promise<ReadonlyArray<string>>
   getToutesAppartenancesParStructureId(structureId: number): Promise<
     ReadonlyArray<
@@ -15,6 +16,7 @@ export interface ScopeLoader {
 
 export type ScopeFiltre =
   | Readonly<{ codes: ReadonlyArray<string>; type: 'departemental' }>
+  | Readonly<{ id: number; type: 'reseau' }>
   | Readonly<{ id: number; type: 'structure' }>
   | Readonly<{ type: 'national' }>
 
@@ -109,6 +111,13 @@ export class Contexte {
     return this.scopes.filter((scope) => (typesByNiveau[niveau] as ReadonlyArray<string>).includes(scope.type))
   }
 
+  // Groupement (hub ou grand réseau) du gestionnaire ; 0 s'il n'en a pas : aucun groupement ne porte cet
+  // identifiant, donc aucune structure ne lui est rattachée.
+  idGroupement(): number {
+    const scope = this.scopes.find((scope) => scope.type === 'groupement')
+    return scope !== undefined && 'code' in scope ? parseInt(scope.code, 10) : 0
+  }
+
   idStructure(): number {
     const scope = this.scopes.find((scope) => scope.type === 'structure')
     if (scope && 'code' in scope) {
@@ -135,14 +144,14 @@ export class Contexte {
 
   // Gestion des lieux d'inclusion (création, édition, suppression, visibilité carto) :
   // ouverte à tous les rôles de gestion depuis #1716. Le flag bêta qui la refermait
-  // pendant la recette n'est plus consulté.
+  // pendant la recette n'est plus consulté. Exception : l'espace groupement est en lecture seule (#2372).
   //
   // Ce qui gouverne les droits reste en aval : LieuInclusion.peutEtreModifiePar contrôle
   // le périmètre lieu par lieu, et la création n'en contrôle aucun (décision produit
   // #2226, voir LieuInclusion.peutEtreCreePar). Cette méthode demeure le point unique
   // où refermer la fonctionnalité si l'ANCT revenait sur la décision.
   peutGererLesLieux(): boolean {
-    return true
+    return this.role !== 'gestionnaire_groupement'
   }
 
   peutGererStructure(structureId: number, codesDepartements: ReadonlyArray<string>): boolean {
@@ -166,6 +175,9 @@ export class Contexte {
     if (this.estNational()) {
       return { type: 'national' }
     }
+    if (this.role === 'gestionnaire_groupement') {
+      return this.scopeFiltreGroupement()
+    }
     if (this.estGestionnaireStructureSansCoportage()) {
       return { id: this.idStructure(), type: 'structure' }
     }
@@ -182,6 +194,16 @@ export class Contexte {
     }
     return this.scopeFiltre()
   }
+
+  // Un hub voit son territoire, un grand réseau ses structures (DS-ADR-005). Sans territoire ni structure,
+  // le filtre « reseau » ne ramène rien : un périmètre vide ne doit jamais ouvrir la vue nationale.
+  private scopeFiltreGroupement(): ScopeFiltre {
+    const codes = this.scopes.flatMap((scope) => (scope.type === 'territoire' && 'code' in scope ? [scope.code] : []))
+    if (codes.length > 0) {
+      return { codes, type: 'departemental' }
+    }
+    return { id: this.idGroupement(), type: 'reseau' }
+  }
 }
 
 export async function resoudreContexte(
@@ -193,7 +215,10 @@ export async function resoudreContexte(
 }
 
 export type Scope =
-  | Readonly<{ code: string; type: 'coporteur' | 'departement' | 'membre' | 'region' | 'structure' }>
+  | Readonly<{
+      code: string
+      type: 'coporteur' | 'departement' | 'groupement' | 'membre' | 'region' | 'structure' | 'territoire'
+    }>
   | Readonly<{ type: 'france' }>
 
 async function construireScopes(
@@ -224,6 +249,14 @@ async function construireScopes(
     if (utilisateur.structureId !== null) {
       scopes.push({ code: String(utilisateur.structureId), type: 'structure' })
     }
+  }
+
+  // « territoire » et non « departement » : un hub consulte son territoire, il n'y gère rien et n'y a
+  // aucune gouvernance. Sa structure de rattachement éventuelle ne lui donne aucun droit (aucun héritage).
+  if (utilisateur.role.type === 'gestionnaire_groupement' && utilisateur.groupementId !== null) {
+    scopes.push({ code: String(utilisateur.groupementId), type: 'groupement' })
+    const departements = await scopeLoader.getDepartementsByGroupementId(utilisateur.groupementId)
+    scopes.push(...departements.map((code) => ({ code, type: 'territoire' as const })))
   }
 
   if (utilisateur.structureId !== null && utilisateur.role.type === 'gestionnaire_structure') {

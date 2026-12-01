@@ -17,6 +17,7 @@ import { canoniserStructureAction } from '@/app/api/actions/canoniserStructureAc
 import { changerMaRegionAction } from '@/app/api/actions/changerMaRegionAction'
 import { changerMaStructureAction } from '@/app/api/actions/changerMaStructureAction'
 import { changerMonDepartementAction } from '@/app/api/actions/changerMonDepartementAction'
+import { changerMonGroupementAction } from '@/app/api/actions/changerMonGroupementAction'
 import { changerMonRoleAction } from '@/app/api/actions/changerMonRoleAction'
 import { creerUnLieuInclusionAction } from '@/app/api/actions/creerUnLieuInclusionAction'
 import { deciderAppariementLieuAction } from '@/app/api/actions/deciderAppariementLieuAction'
@@ -83,6 +84,7 @@ export default function ClientContext({
       changerMaRegionAction,
       changerMaStructureAction,
       changerMonDepartementAction,
+      changerMonGroupementAction,
       changerMonRoleAction,
       creerUnLieuInclusionAction,
       deciderAppariementLieuAction,
@@ -151,6 +153,7 @@ export type ClientContextProviderValue = Readonly<{
   changerMaRegionAction: typeof changerMaRegionAction
   changerMaStructureAction: typeof changerMaStructureAction
   changerMonDepartementAction: typeof changerMonDepartementAction
+  changerMonGroupementAction: typeof changerMonGroupementAction
   changerMonRoleAction: typeof changerMonRoleAction
   creerUnLieuInclusionAction: typeof creerUnLieuInclusionAction
   deciderAppariementLieuAction: typeof deciderAppariementLieuAction

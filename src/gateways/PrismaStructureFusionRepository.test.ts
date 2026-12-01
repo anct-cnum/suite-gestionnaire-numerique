@@ -8,6 +8,7 @@ import {
   creerUnePersonneAffectation,
   creerUneRegion,
   creerUneStructure,
+  creerUnGroupement,
   creerUnMembre,
 } from './testHelper'
 import prisma from '../../prisma/prismaClient'
@@ -17,6 +18,8 @@ const SURVIVANTE = 990021
 const ABSORBEE = 990022
 const REGION = 'TV'
 const DEPT = '993'
+const GROUPEMENT = 990041
+const AUTRE_GROUPEMENT = 990042
 const MEMBRE = 'fusion-test-membre'
 const COOP_ID = '44444444-4444-4444-4444-444444444444'
 const COOP_ID_SURVIVANTE = '55555555-5555-5555-5555-555555555555'
@@ -69,6 +72,37 @@ describe('fusion de structures (repository Prisma)', () => {
     await expect(nbAffectations(SURVIVANTE)).resolves.toBe(2)
     await expect(estSupprimee(ABSORBEE)).resolves.toBe(true)
     await expect(dernierAuditReussi()).resolves.toMatchObject({ moved_identifiers: { siret: '99002100000002' } })
+  })
+
+  it.each([
+    {
+      attendu: GROUPEMENT,
+      intention: 'reprend celui de l’absorbée si elle n’en a pas',
+      rattachementsSurvivante: [],
+    },
+    {
+      attendu: AUTRE_GROUPEMENT,
+      intention: 'garde le sien si elle en a un',
+      rattachementsSurvivante: [AUTRE_GROUPEMENT],
+    },
+  ])('rattachement au réseau : la survivante $intention', async ({ attendu, rattachementsSurvivante }) => {
+    // GIVEN
+    await creerUnGroupement({ id: GROUPEMENT, nom: 'Réseau fusion', type: 'grand_reseau' })
+    await creerUnGroupement({ id: AUTRE_GROUPEMENT, nom: 'Autre réseau fusion', type: 'grand_reseau' })
+    await creerUneStructure({ id: SURVIVANTE, nom: 'SURVIVANTE', siret: '99002100000001' })
+    await creerUneStructure({ denomination_antenne: 'Antenne', id: ABSORBEE, nom: 'ABSORBEE', siret: '99002100000002' })
+    await rattacher(ABSORBEE, GROUPEMENT)
+    await Promise.all(rattachementsSurvivante.map(async (id) => rattacher(SURVIVANTE, id)))
+
+    // WHEN
+    const result = await fusionner()
+
+    // THEN
+    expect(result).toBe('OK')
+    const rattachement = await prisma.groupementStructureRecord.findUnique({
+      where: { structureAdministrativeId: SURVIVANTE },
+    })
+    expect(rattachement?.groupementId).toBe(attendu)
   })
 
   it('refuse de fusionner une canonique (INSEE) dans une antenne', async () => {
@@ -331,6 +365,12 @@ async function dernierAuditReussi(): Promise<Record<string, unknown> | undefined
   return lignes.at(0)
 }
 
+async function rattacher(structureAdministrativeId: number, groupementId: number): Promise<void> {
+  await prisma.groupementStructureRecord.create({
+    data: { groupementId, origine: 'import', structureAdministrativeId },
+  })
+}
+
 async function nettoyer(): Promise<void> {
   // On supprime le schéma coop matérialisé : les autres fichiers de tests qui l'utilisent
   // (PrismaStatistiquesCoopLoader, PrismaDonneesStructureLoader) le recréent dans leur beforeAll.
@@ -339,6 +379,10 @@ async function nettoyer(): Promise<void> {
     DELETE FROM audit.structure_merge_log
     WHERE winner_id IN (${SURVIVANTE}, ${ABSORBEE}) OR loser_id IN (${SURVIVANTE}, ${ABSORBEE})
   `
+  await prisma.groupementStructureRecord.deleteMany({
+    where: { groupementId: { in: [GROUPEMENT, AUTRE_GROUPEMENT] } },
+  })
+  await prisma.groupementRecord.deleteMany({ where: { id: { in: [GROUPEMENT, AUTRE_GROUPEMENT] } } })
   await prisma.main_personne_affectations_emploi.deleteMany({
     where: { structure_administrative_id: { in: [SURVIVANTE, ABSORBEE] } },
   })
