@@ -4,7 +4,7 @@ import { ReactElement } from 'react'
 import { MontantPositif } from '@/components/shared/Montant/MontantPositif'
 import Table from '@/components/shared/Table/Table'
 
-export default function GouvernancesDetails({ details }: Props): ReactElement {
+export default function GouvernancesDetails({ avecLien = true, details }: Props): ReactElement {
   return (
     <section aria-labelledby="tableau">
       <Table
@@ -78,11 +78,13 @@ export default function GouvernancesDetails({ details }: Props): ReactElement {
                 </span>
               </td>
               <td>
-                <div style={{ textAlign: 'right' }}>
-                  <Link className="fr-btn fr-btn--secondary" href={`/gouvernance/${detail.departementCode}`}>
-                    Gouvernance
-                  </Link>
-                </div>
+                {avecLien ? (
+                  <div style={{ textAlign: 'right' }}>
+                    <Link className="fr-btn fr-btn--secondary" href={`/gouvernance/${detail.departementCode}`}>
+                      Gouvernance
+                    </Link>
+                  </div>
+                ) : null}
               </td>
             </tr>
           )
@@ -93,6 +95,8 @@ export default function GouvernancesDetails({ details }: Props): ReactElement {
 }
 
 type Props = Readonly<{
+  // Sans lien : la gouvernance est listée mais pas consultable (espace groupement, #2372)
+  avecLien?: boolean
   details: Array<GouvernanceDetails>
 }>
 type GouvernanceDetails = {

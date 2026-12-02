@@ -113,6 +113,15 @@ function sectionOrganisationParContexte(contexte: Contexte): Section {
 }
 
 function menuGouvernanceParContexte(contexte: Contexte): MenuItem | undefined {
+  // Espace groupement (#2372, RG14) : toujours présent, la page explique ce que l'utilisateur peut voir.
+  if (contexte.aCesRoles('gestionnaire_groupement')) {
+    return {
+      icon: 'compass-3-line',
+      label: 'Gouvernances',
+      url: () => '/gouvernances/list',
+    }
+  }
+
   if (contexte.aCesRoles('administrateur_dispositif')) {
     return {
       icon: 'compass-3-line',

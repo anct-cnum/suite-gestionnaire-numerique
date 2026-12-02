@@ -20,39 +20,44 @@ import { ModifierLieuInclusionDescription } from '@/use-cases/commands/ModifierL
 export async function modifierLieuInclusionDescriptionAction(
   actionParams: ActionParams
 ): ResultAsync<ReadonlyArray<string>> {
-  return avecJournalisationMin(async () => {
-    // Validation des paramètres
-    const validationResult = validator.safeParse(actionParams)
-    if (validationResult.error) {
-      return validationResult.error.issues.map(({ message }) => message)
-    }
+  return avecJournalisationMin(
+    async () => {
+      // Validation des paramètres
+      const validationResult = validator.safeParse(actionParams)
+      if (validationResult.error) {
+        return validationResult.error.issues.map(({ message }) => message)
+      }
 
-    // Vérification des droits (session, [bêta], lieu, rôle)
-    const droits = await verifierDroitsLieu(actionParams.structureId, {
-      action: 'modifier',
-      reserveAuxBetaTesteurs: false,
-    })
-    if (droits.statut === 'refus') {
-      return [droits.message]
-    }
+      // Vérification des droits (session, [bêta], lieu, rôle)
+      const droits = await verifierDroitsLieu(actionParams.structureId, {
+        action: 'modifier',
+        reserveAuxBetaTesteurs: false,
+      })
+      if (droits.statut === 'refus') {
+        return [droits.message]
+      }
 
-    // Appel du Use Case
-    const result = await new ModifierLieuInclusionDescription(new PrismaLieuInclusionRepository(), new Date()).handle({
-      horaires: validationResult.data.horaires,
-      itinerance: validationResult.data.itinerance,
-      presentationDetail: validationResult.data.presentationDetail,
-      presentationResume: validationResult.data.presentationResume,
-      priseRdvUrl: validationResult.data.priseRdvUrl,
-      structureId: validationResult.data.structureId,
-      typologie: validationResult.data.typologie,
-      websiteUrl: validationResult.data.websiteUrl,
-    })
+      // Appel du Use Case
+      const result = await new ModifierLieuInclusionDescription(new PrismaLieuInclusionRepository(), new Date()).handle(
+        {
+          horaires: validationResult.data.horaires,
+          itinerance: validationResult.data.itinerance,
+          presentationDetail: validationResult.data.presentationDetail,
+          presentationResume: validationResult.data.presentationResume,
+          priseRdvUrl: validationResult.data.priseRdvUrl,
+          structureId: validationResult.data.structureId,
+          typologie: validationResult.data.typologie,
+          websiteUrl: validationResult.data.websiteUrl,
+        }
+      )
 
-    // Invalider le cache de la page
-    revalidatePath(validationResult.data.path)
+      // Invalider le cache de la page
+      revalidatePath(validationResult.data.path)
 
-    return [result]
-  })
+      return [result]
+    },
+    { ouverteAuxGroupements: true }
+  )
 }
 
 type ActionParams = Readonly<{

@@ -2,6 +2,8 @@ import { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { ReactElement } from 'react'
 
+import BlocCartographie from './blocs/BlocCartographie'
+import { BlocDonneesGroupement, BlocFinancementsGroupement, BlocVigilanceGroupement } from './blocs/BlocsGroupement'
 import { construireBlocs } from './blocsTableauDeBord'
 import { blocsParContexte } from './registreBlocs'
 import AccueilGroupement from '@/components/TableauDeBord/AccueilGroupement/AccueilGroupement'
@@ -30,8 +32,7 @@ export default async function TableauDeBordController(): Promise<ReactElement> {
 
   const contexte = await resoudreContexte(utilisateur, new PrismaMembreLoader())
 
-  // Les blocs du tableau de bord de l'espace groupement font l'objet de #2371. On reste sur cette page, qui
-  // porte le menu latéral : les listes n'en ont pas.
+  // Tableau de bord de l'espace groupement (#2371).
   if (contexte.aCesRoles('gestionnaire_groupement')) {
     return accueilGroupement(contexte, utilisateur)
   }
@@ -74,12 +75,22 @@ export default async function TableauDeBordController(): Promise<ReactElement> {
 }
 
 function accueilGroupement(contexte: Contexte, utilisateur: UnUtilisateurReadModel): ReactElement {
+  const scopeFiltre = contexte.scopeFiltre()
+  const type = scopeFiltre.type === 'departemental' ? 'hub' : 'réseau'
+  const idGroupement = contexte.idGroupement()
+
   return (
-    <AccueilGroupement
-      groupement={contexte.idGroupement() === 0 ? null : utilisateur.role.organisation}
-      prenom={utilisateur.prenom}
-      type={contexte.scopeFiltre().type === 'departemental' ? 'hub' : 'réseau'}
-    />
+    <>
+      <AccueilGroupement
+        groupement={idGroupement === 0 ? null : utilisateur.role.organisation}
+        prenom={utilisateur.prenom}
+        type={type}
+      />
+      <BlocVigilanceGroupement scopeFiltre={scopeFiltre} type={type} />
+      <BlocDonneesGroupement scopeFiltre={scopeFiltre} type={type} />
+      <BlocFinancementsGroupement idGroupement={idGroupement} type={type} />
+      <BlocCartographie />
+    </>
   )
 }
 

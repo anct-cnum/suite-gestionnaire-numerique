@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { ReactElement } from 'react'
+import { ReactElement, ReactNode } from 'react'
 
 import BlocCard from './BlocCard'
 import styles from './TableauDeBord.module.css'
@@ -12,7 +12,11 @@ import TitleIcon from '../shared/TitleIcon/TitleIcon'
 import { ErrorViewModel } from '@/components/shared/ErrorViewModel'
 import { FinancementsStructureViewModel } from '@/presenters/tableauDeBord/financementsStructurePresenter'
 
-export default function FinancementsStructure({ lienFinancements, viewModel }: Props): ReactElement {
+export default function FinancementsStructure({
+  libelles = libellesStructure,
+  lienFinancements,
+  viewModel,
+}: Props): ReactElement {
   if (isErrorViewModel(viewModel)) {
     return (
       <BlocCard labelledBy="financements-structure">
@@ -24,13 +28,18 @@ export default function FinancementsStructure({ lienFinancements, viewModel }: P
                 Financements
               </h2>
               <p className="fr-m-0 fr-text--md fr-mb-0" style={{ fontWeight: 500 }}>
-                Chiffres clés de vos financements
+                {libelles.sousTitre}
               </p>
             </div>
           </div>
-          <Link className="fr-btn fr-btn--tertiary fr-btn--icon-right fr-icon-arrow-right-line" href={lienFinancements}>
-            Les demandes en cours
-          </Link>
+          {lienFinancements === undefined ? null : (
+            <Link
+              className="fr-btn fr-btn--tertiary fr-btn--icon-right fr-icon-arrow-right-line"
+              href={lienFinancements}
+            >
+              Les demandes en cours
+            </Link>
+          )}
         </div>
         <div style={{ alignItems: 'center', display: 'flex', justifyContent: 'center', padding: '2rem' }}>
           <div style={{ textAlign: 'center' }}>
@@ -54,13 +63,15 @@ export default function FinancementsStructure({ lienFinancements, viewModel }: P
               Financements
             </h2>
             <p className="fr-m-0 fr-text--md" style={{ fontWeight: 500 }}>
-              Chiffres clés de vos financements
+              {libelles.sousTitre}
             </p>
           </div>
         </div>
-        <Link className="fr-btn fr-btn--tertiary fr-btn--icon-right fr-icon-arrow-right-line" href={lienFinancements}>
-          Les demandes en cours
-        </Link>
+        {lienFinancements === undefined ? null : (
+          <Link className="fr-btn fr-btn--tertiary fr-btn--icon-right fr-icon-arrow-right-line" href={lienFinancements}>
+            Les demandes en cours
+          </Link>
+        )}
       </div>
       {aDesFinancements ? (
         <div className="fr-grid-row">
@@ -79,6 +90,12 @@ export default function FinancementsStructure({ lienFinancements, viewModel }: P
             <div className="fr-text--sm fr-mb-0" style={{ fontWeight: 500 }}>
               Financements engagés par l&apos;État
             </div>
+            {libelles.afficherNombre ? (
+              <div className="fr-text--xs color-blue-france fr-mb-0">
+                comprenant {viewModel.ventilationSubventionsParEnveloppe.length}{' '}
+                {viewModel.ventilationSubventionsParEnveloppe.length > 1 ? 'financements' : 'financement'}
+              </div>
+            ) : null}
           </div>
           <div className="fr-col">
             <div style={{ fontWeight: 500 }}>Dont</div>
@@ -99,20 +116,32 @@ export default function FinancementsStructure({ lienFinancements, viewModel }: P
           </div>
         </div>
       ) : (
-        <TableauVide variante="bleuFrance">
-          <span className="fr-text--bold">👻 Aucun financement trouvé</span>
-          {' pour la structure'}
-        </TableauVide>
+        <TableauVide variante="bleuFrance">{libelles.aucunFinancement}</TableauVide>
       )}
     </BlocCard>
   )
 }
+
+const libellesStructure: Libelles = {
+  afficherNombre: false,
+  aucunFinancement: (
+    <>
+      <span className="fr-text--bold">👻 Aucun financement trouvé</span>
+      {' pour la structure'}
+    </>
+  ),
+  sousTitre: 'Chiffres clés de vos financements',
+}
+
+// afficherNombre : une ligne par enveloppe de la liste « Dont », comme sur la maquette (#2371)
+type Libelles = Readonly<{ afficherNombre: boolean; aucunFinancement: ReactNode; sousTitre: string }>
 
 function isErrorViewModel(viewModel: ErrorViewModel | FinancementsStructureViewModel): viewModel is ErrorViewModel {
   return 'type' in viewModel
 }
 
 type Props = Readonly<{
-  lienFinancements: string
+  libelles?: Libelles
+  lienFinancements?: string
   viewModel: ErrorViewModel | FinancementsStructureViewModel
 }>

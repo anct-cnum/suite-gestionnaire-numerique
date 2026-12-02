@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { buildLieuxDansScopeCte, conditionLieuDeLaStructure } from './lieuxDansScope'
 import prisma from '../../../prisma/prismaClient'
 import { PrismaLieuxDeLaStructureLoader } from '../PrismaLieuxDeLaStructureLoader'
-import { creerUnePersonne, creerUneStructure } from '../testHelper'
+import { creerUnePersonne, creerUneStructure, creerUnGroupement } from '../testHelper'
 import { LieuInclusion } from '@/domain/LieuInclusion'
 import { utilisateurFactory } from '@/domain/testHelper'
 
@@ -18,6 +18,7 @@ const LIEU = 990210
 const LIEU_DU_05 = 990211
 const LIEU_DU_26 = 990212
 const CLEF_INTEROP = 'test_2092_perimetre_lieux'
+const RESEAU = 990221
 const LIEU_COOP_ID = '7a2c4e6f-1b3d-4f5a-8c9e-0d1f2a3b4c5d'
 
 let personnesCreees: Array<number> = []
@@ -31,6 +32,42 @@ describe('lieux d’inclusion de ma structure (#2092)', () => {
   })
 
   afterAll(async () => prisma.$queryRaw`SELECT pg_advisory_unlock(420001)`)
+
+  describe('lieux d’un grand réseau : même requête pour la liste et la modification (MIN-ADR-008)', () => {
+    afterEach(nettoyer)
+
+    it.each([
+      { attendu: true, intention: 'un lieu où travaille un salarié d’une structure du réseau', rattacher: true },
+      { attendu: false, intention: 'un lieu sans salarié d’une structure du réseau', rattacher: false },
+    ])('$intention : visible et modifiable = $attendu', async ({ attendu, rattacher }) => {
+      // GIVEN
+      await creerLeLieuEtLesStructures()
+      await affecterUnSalarie(MA_STRUCTURE)
+      await creerUnGroupement({ id: RESEAU, nom: 'Réseau de test', type: 'grand_reseau' })
+      await prisma.groupementStructureRecord.create({
+        data: {
+          groupementId: RESEAU,
+          origine: 'import',
+          structureAdministrativeId: rattacher ? MA_STRUCTURE : AUTRE_EMPLOYEUR,
+        },
+      })
+
+      // WHEN
+      const dansLaListe = await new PrismaLieuxDeLaStructureLoader().estDansLaListe(LIEU, {
+        id: RESEAU,
+        type: 'reseau',
+      })
+      const modifiable = LieuInclusion.peutEtreModifiePar(
+        utilisateurFactory({ codeOrganisation: String(RESEAU), role: 'Gestionnaire groupement' }),
+        { codeDepartement: '75', estDansLePerimetreDuGroupement: dansLaListe, estDeLaStructureDuDemandeur: false }
+      )
+
+      // THEN
+      await expect(estDansLaListeDuReseau()).resolves.toBe(attendu)
+      expect(dansLaListe).toBe(attendu)
+      expect(modifiable).toBe(attendu)
+    })
+  })
 
   describe('lieux de ma structure : définition unique pour le listing et la modification (#2092)', () => {
     afterEach(nettoyer)
@@ -212,7 +249,17 @@ async function estModifiablePar(structureId: number): Promise<boolean> {
   )
 }
 
+async function estDansLaListeDuReseau(): Promise<boolean> {
+  const lieux = await prisma.$queryRaw<ReadonlyArray<Readonly<{ id: number }>>>`
+    WITH ${buildLieuxDansScopeCte({ id: RESEAU, type: 'reseau' }, 'actif')}
+    SELECT id FROM lieux_dans_scope WHERE id = ${LIEU}
+  `
+  return lieux.length === 1
+}
+
 async function nettoyer(): Promise<void> {
+  await prisma.groupementStructureRecord.deleteMany({ where: { groupementId: RESEAU } })
+  await prisma.groupementRecord.deleteMany({ where: { id: RESEAU } })
   await prisma.main_personne_affectations_lieu.deleteMany({ where: { lieu_id: LIEU } })
   await prisma.main_personne_affectations_emploi.deleteMany({ where: { personne_id: { in: personnesCreees } } })
   await prisma.personne.deleteMany({ where: { id: { in: personnesCreees } } })

@@ -6,6 +6,7 @@ import prisma from '../../../../../../prisma/prismaClient'
 import {
   departementsCoportesParLeDemandeur,
   estLieuDeLaStructureDuDemandeur,
+  estLieuDuPerimetreDuGroupement,
 } from '@/app/api/actions/shared/verifierDroitsLieu'
 import LieuxInclusionDetails from '@/components/LieuInclusionDetails/LieuInclusionDetails'
 import FilAriane from '@/components/vitrine/FilAriane/FilAriane'
@@ -44,6 +45,7 @@ async function LieuPage({ params, searchParams }: Props): Promise<ReactElement> 
     {
       codeDepartement: lieuDetailsReadModel.codeDepartement,
       codeRegion: lieuDetailsReadModel.codeRegion,
+      estDansLePerimetreDuGroupement: await estLieuDuPerimetreDuGroupement(utilisateur, Number(id)),
       estDeLaStructureDuDemandeur: await estLieuDeLaStructureDuDemandeur(utilisateur, Number(id)),
     },
     await departementsCoportesParLeDemandeur(utilisateur)
