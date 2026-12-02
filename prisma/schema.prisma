@@ -14,12 +14,63 @@ datasource db {
   schemas  = ["admin", "main", "mesure_impact", "min", "reference"]
 }
 
+// Hubs et grands réseaux, tenus par l'entrepôt (dataspace V202, DS-ADR-005). Le périmètre se lit
+// dans les vues main.groupement_departement et main.groupement_perimetre_structure.
 model GroupementRecord {
-  id Int @id @default(autoincrement())
+  id                  Int       @id @default(autoincrement())
+  nom                 String    @unique(map: "groupement_nom_ukey")
+  structurePorteuseId Int?      @map("structure_porteuse_id")
+  type                String
+  createdAt           DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt           DateTime? @map("updated_at") @db.Timestamp(6)
 
-  nom String
+  relationStructurePorteuse main_structure_administrative? @relation(fields: [structurePorteuseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
+  structures   GroupementStructureRecord[]
+  territoires  GroupementTerritoireRecord[]
   utilisateurs UtilisateurRecord[]
+
+  @@map("groupement")
+  @@schema("main")
+}
+
+model GroupementTerritoireRecord {
+  id              Int       @id @default(autoincrement())
+  groupementId    Int       @map("groupement_id")
+  regionCode      String?   @map("region_code") @db.VarChar(2)
+  departementCode String?   @map("departement_code") @db.VarChar(3)
+  createdAt       DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+
+  relationGroupement  GroupementRecord   @relation(fields: [groupementId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  relationRegion      admin_region?      @relation(fields: [regionCode], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  relationDepartement admin_departement? @relation(fields: [departementCode], references: [code], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([groupementId, regionCode, departementCode], map: "groupement_territoire_ukey")
+  @@map("groupement_territoire")
+  @@schema("main")
+}
+
+model GroupementStructureRecord {
+  structureAdministrativeId Int       @id @map("structure_administrative_id")
+  groupementId              Int       @map("groupement_id")
+  origine                   String
+  detacheLe                 DateTime? @map("detache_le") @db.Timestamp(6)
+  createdAt                 DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt                 DateTime? @map("updated_at") @db.Timestamp(6)
+
+  relationGroupement GroupementRecord              @relation(fields: [groupementId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  relationStructure  main_structure_administrative @relation(fields: [structureAdministrativeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([groupementId])
+  @@map("groupement_structure")
+  @@schema("main")
+}
+
+// Ancienne table des groupements, lue par Nao seulement. Conservée dans le schéma pour que Prisma
+// ne génère pas sa suppression ; elle sera supprimée par le dataspace.
+model AncienGroupementRecord {
+  id  Int    @id @default(autoincrement())
+  nom String
 
   @@map("groupement")
   @@schema("min")
@@ -414,16 +465,17 @@ model commune_epci {
 }
 
 model admin_departement {
-  id         Int                     @id @default(autoincrement())
-  geom       Unsupported("geometry")
-  region_id  Int
-  code       String                  @unique(map: "departement_ukey") @db.VarChar(3)
-  nom        String                  @db.VarChar(30)
-  created_at DateTime?               @default(now()) @db.Timestamp(6)
-  updated_at DateTime?               @db.Timestamp(6)
-  commune    commune[]
-  epci       epci[]
-  region     admin_region            @relation(fields: [region_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "departement_region_id")
+  id                   Int                          @id @default(autoincrement())
+  geom                 Unsupported("geometry")
+  region_id            Int
+  code                 String                       @unique(map: "departement_ukey") @db.VarChar(3)
+  nom                  String                       @db.VarChar(30)
+  created_at           DateTime?                    @default(now()) @db.Timestamp(6)
+  updated_at           DateTime?                    @db.Timestamp(6)
+  commune              commune[]
+  epci                 epci[]
+  groupementTerritoire GroupementTerritoireRecord[]
+  region               admin_region                 @relation(fields: [region_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "departement_region_id")
 
   @@unique([code], map: "departement_code_idx")
   @@index([nom], map: "departement_nom_idx")
@@ -487,13 +539,14 @@ model insee_historique {
 }
 
 model admin_region {
-  id          Int                     @id @default(autoincrement())
-  geom        Unsupported("geometry")
-  code        String                  @unique(map: "region_ukey") @db.VarChar(2)
-  nom         String                  @db.VarChar(35)
-  created_at  DateTime?               @default(now()) @db.Timestamp(6)
-  updated_at  DateTime?               @db.Timestamp(6)
-  departement admin_departement[]
+  id                   Int                          @id @default(autoincrement())
+  geom                 Unsupported("geometry")
+  code                 String                       @unique(map: "region_ukey") @db.VarChar(2)
+  nom                  String                       @db.VarChar(35)
+  created_at           DateTime?                    @default(now()) @db.Timestamp(6)
+  updated_at           DateTime?                    @db.Timestamp(6)
+  groupementTerritoire GroupementTerritoireRecord[]
+  departement          admin_departement[]
 
   @@unique([code], map: "region_code_idx")
   @@index([nom], map: "region_nom_idx")
@@ -685,6 +738,8 @@ model main_structure_administrative {
   adresse                      adresse?                            @relation(fields: [adresse_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "structure_administrative_adresse_fkey")
   categories_juridiques        categories_juridiques?              @relation(fields: [categorie_juridique], references: [code], onDelete: NoAction, onUpdate: NoAction, map: "structure_administrative_categorie_juridique_fkey")
   membres                      MembreRecord[]
+  groupementPorte              GroupementRecord[]
+  groupementStructure          GroupementStructureRecord?
   utilisateurs                 UtilisateurRecord[]
   labellisations               main_conum_labellisation[]
   campagnesMesureImpact        MesureImpactCampagneRecord[]

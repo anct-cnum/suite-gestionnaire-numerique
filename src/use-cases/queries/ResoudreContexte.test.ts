@@ -541,14 +541,16 @@ describe('résoudre contexte - scopes', () => {
 
 function utilisateurAvecRole(
   type: UnUtilisateurReadModel['role']['type'],
-  overrides: Partial<Pick<UnUtilisateurReadModel, 'departementCode' | 'regionCode' | 'structureId'>> = {}
+  overrides: Partial<
+    Pick<UnUtilisateurReadModel, 'departementCode' | 'groupementId' | 'regionCode' | 'structureId'>
+  > = {}
 ): UnUtilisateurReadModel {
   return {
     departementCode: overrides.departementCode ?? null,
     derniereConnexion: epochTime,
     displayMenusPilotage: false,
     email: 'test@example.com',
-    groupementId: null,
+    groupementId: overrides.groupementId ?? null,
     inviteLe: epochTime,
     isActive: true,
     isBetaTesteur: false,
@@ -571,6 +573,58 @@ function utilisateurAvecRole(
   }
 }
 
+describe('contexte - espace groupement (#2372)', () => {
+  it('un hub filtre sur les départements de son territoire', async () => {
+    // WHEN
+    const contexte = await resoudreContexte(
+      utilisateurAvecRole('gestionnaire_groupement', { groupementId: 16 }),
+      loaderStub({ departementsDuGroupement: ['18', '28'] })
+    )
+
+    // THEN
+    expect(contexte.scopeFiltre()).toStrictEqual({ codes: ['18', '28'], type: 'departemental' })
+    expect(contexte.scopeLieux()).toStrictEqual({ codes: ['18', '28'], type: 'departemental' })
+  })
+
+  it('un grand réseau filtre sur ses structures', async () => {
+    // WHEN
+    const contexte = await resoudreContexte(
+      utilisateurAvecRole('gestionnaire_groupement', { groupementId: 21 }),
+      loaderStub()
+    )
+
+    // THEN
+    expect(contexte.scopeFiltre()).toStrictEqual({ id: 21, type: 'reseau' })
+    expect(contexte.scopeLieux()).toStrictEqual({ id: 21, type: 'reseau' })
+  })
+
+  it('un gestionnaire sans groupement n’a aucun périmètre, jamais la vue nationale', async () => {
+    // WHEN
+    const contexte = await resoudreContexte(utilisateurAvecRole('gestionnaire_groupement'), loaderStub())
+
+    // THEN
+    expect(contexte.scopeFiltre()).toStrictEqual({ id: 0, type: 'reseau' })
+  })
+
+  it('un hub n’hérite d’aucun droit : ni gestion, ni gouvernance, ni structure', async () => {
+    // WHEN
+    const contexte = await resoudreContexte(
+      utilisateurAvecRole('gestionnaire_groupement', { groupementId: 16, structureId: 42 }),
+      loaderStub({
+        appartenances: [{ codeDepartement: '28', estCoporteur: true }],
+        departementsDuGroupement: ['28'],
+      })
+    )
+
+    // THEN
+    expect(contexte.peutGererStructure(42, ['28'])).toBe(false)
+    expect(contexte.peutGererGouvernance('28')).toBe(false)
+    expect(contexte.peutVoirGouvernance('28')).toBe(false)
+    expect(contexte.nbGouvernances()).toBe(0)
+    expect(contexte.idStructure()).toBe(0)
+  })
+})
+
 type AppartenanceStub = Readonly<{ codeDepartement: string; estCoporteur: boolean }>
 
 function loaderStub(
@@ -578,12 +632,16 @@ function loaderStub(
     appartenances?: ReadonlyArray<AppartenanceStub>
     departementCode?: string
     departementsDeLaRegion?: ReadonlyArray<string>
+    departementsDuGroupement?: ReadonlyArray<string>
   }> = {}
 ): ScopeLoader {
   return {
     getDepartementCodeByStructureId: vi
       .fn<() => Promise<null | string>>()
       .mockResolvedValue(options.departementCode ?? null),
+    getDepartementsByGroupementId: vi
+      .fn<() => Promise<ReadonlyArray<string>>>()
+      .mockResolvedValue(options.departementsDuGroupement ?? []),
     getDepartementsByRegionCode: vi
       .fn<() => Promise<ReadonlyArray<string>>>()
       .mockResolvedValue(options.departementsDeLaRegion ?? []),
@@ -629,9 +687,9 @@ describe('contexte - gestion des lieux d’inclusion (#1951, ouverte par #1716)'
       role: 'gestionnaire_region' as const,
     },
     {
-      attendu: true,
-      intention: 'un gestionnaire groupement hors bêta',
-      isBetaTesteur: false,
+      attendu: false,
+      intention: 'un gestionnaire groupement, en lecture seule (#2372)',
+      isBetaTesteur: true,
       role: 'gestionnaire_groupement' as const,
     },
   ])('$intention peut gérer les lieux : $attendu', ({ attendu, isBetaTesteur, role }) => {

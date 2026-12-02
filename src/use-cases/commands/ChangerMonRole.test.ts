@@ -32,6 +32,18 @@ describe('changer mon rôle', () => {
     )
   })
 
+  it('étant super admin hors bêta quand je prends le rôle gestionnaire groupement alors le rôle n’est pas modifié', async () => {
+    // WHEN
+    const result = await new ChangerMonRole(utilisateurRepository).handle({
+      nouveauRole: 'Gestionnaire groupement',
+      uidUtilisateurCourant: 1,
+    })
+
+    // THEN
+    expect(result).toBe('utilisateurNonAutoriseAChangerSonRole')
+    expect(spiedUtilisateur).toStrictEqual(nullUtilisateur)
+  })
+
   it('n’ayant pas le rôle super admin quand un utilisateur change de rôle alors le rôle est n’est pas modifié', async () => {
     // GIVEN
     const nouveauRole = 'Gestionnaire structure'

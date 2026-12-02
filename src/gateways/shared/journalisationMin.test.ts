@@ -206,6 +206,7 @@ async function avecContexte<Retour>(fn: () => Promise<Retour>): Promise<Retour> 
       actorId: undefined,
       bufferTransaction: null,
       clientTransaction: null,
+      ouverteAuxGroupements: false,
       async resoudreSub() {
         return Promise.resolve(SSO)
       },

@@ -262,6 +262,7 @@ describe('repository Prisma des lieux d’inclusion — création (#1495)', () =
         actorId: undefined,
         bufferTransaction: null,
         clientTransaction: null,
+        ouverteAuxGroupements: false,
         async resoudreSub() {
           return Promise.resolve(SSO_ACTEUR)
         },

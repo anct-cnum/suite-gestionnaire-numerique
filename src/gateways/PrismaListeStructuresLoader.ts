@@ -1,4 +1,5 @@
 import { reportLoaderError } from './shared/sentryErrorReporter'
+import { structuresDuReseau } from './shared/structuresDuReseau'
 import { Prisma } from '../../prisma/generated/client'
 import prisma from '../../prisma/prismaClient'
 import departements from '../../ressources/departements.json'
@@ -117,6 +118,15 @@ export class PrismaListeStructuresLoader implements ListeStructuresLoader {
         FROM main.structure_administrative sa
         WHERE sa.deleted_at IS NULL
           AND sa.id = ${scopeFiltre.id}
+      )`
+    }
+
+    if (scopeFiltre.type === 'reseau') {
+      return Prisma.sql`structures_dans_scope AS (
+        SELECT sa.id
+        FROM main.structure_administrative sa
+        WHERE sa.deleted_at IS NULL
+          AND sa.id IN (${structuresDuReseau(scopeFiltre.id)})
       )`
     }
 

@@ -329,6 +329,35 @@ describe('utilisateur repository', () => {
       expect(updatedRecord?.inviteLe).toStrictEqual(date)
       expect(updatedRecord?.derniereConnexion).toStrictEqual(date)
     })
+
+    it('un gestionnaire de groupement sans groupement peut être modifié, son groupement reste vide', async () => {
+      // GIVEN
+      await creerUnUtilisateur({ id: uidUtilisateurValue, role: 'gestionnaire_groupement' })
+      const repository = new PrismaUtilisateurRepository(prisma.utilisateurRecord)
+      const utilisateur = await repository.get(uidUtilisateurValue)
+
+      // WHEN
+      await repository.update(utilisateur)
+
+      // THEN
+      const record = await prisma.utilisateurRecord.findUnique({ where: { id: uidUtilisateurValue } })
+      expect(record?.groupementId).toBeNull()
+    })
+  })
+
+  describe('mise à jour du groupement d’un utilisateur', () => {
+    it('change le groupementId de l’utilisateur', async () => {
+      // GIVEN
+      await creerUnGroupement({ id: 21, nom: 'La Poste', type: 'grand_reseau' })
+      await creerUnUtilisateur({ id: uidUtilisateurValue })
+
+      // WHEN
+      await new PrismaUtilisateurRepository(prisma.utilisateurRecord).updateGroupement(uidUtilisateurValue, 21)
+
+      // THEN
+      const record = await prisma.utilisateurRecord.findUnique({ where: { id: uidUtilisateurValue } })
+      expect(record?.groupementId).toBe(21)
+    })
   })
 
   describe('mise à jour de la structure d’un utilisateur', () => {

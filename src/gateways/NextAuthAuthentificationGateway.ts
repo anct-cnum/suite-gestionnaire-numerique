@@ -7,6 +7,8 @@ import { ClientSafeProvider } from 'next-auth/react'
 
 import { PrismaUtilisateurLoader } from './PrismaUtilisateurLoader'
 import { PrismaUtilisateurRepository } from './PrismaUtilisateurRepository'
+import { verifierAccesGroupement } from './shared/accesGroupement'
+import { contexteJournalisationMin } from './shared/contexteJournalisationMin'
 import { reportErreurConnexion } from './shared/sentryErrorReporter'
 import prisma from '../../prisma/prismaClient'
 import { CorrigerNomPrenomSiAbsents } from '@/use-cases/commands/CorrigerNomPrenomSiAbsents'
@@ -111,12 +113,13 @@ export async function getSessionUtilisateurId(): Promise<number> {
   // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
   const sub = (await getSession())!.user.sub
   const utilisateur = await prisma.utilisateurRecord.findUnique({
-    select: { id: true },
+    select: { id: true, isBetaTesteur: true, role: true },
     where: { isSupprime: false, ssoId: sub },
   })
   if (!utilisateur) {
     throw new Error('Utilisateur non trouvé')
   }
+  verifierAccesGroupement(utilisateur, contexteJournalisationMin.getStore())
   return utilisateur.id
 }
 

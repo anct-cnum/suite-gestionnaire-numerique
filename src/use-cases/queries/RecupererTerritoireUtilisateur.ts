@@ -36,13 +36,18 @@ export class RecupererTerritoireUtilisateur {
         type: 'departement',
       }
     }
-    // implémenter la logique pour les groupements
-    throw new Error('Type utilisateur non géré')
+    // Un hub couvre un ou plusieurs départements ; un grand réseau n'a pas de territoire.
+    const codes =
+      utilisateur.groupementId === null
+        ? []
+        : await this.#loader.getDepartementsByGroupementId(utilisateur.groupementId)
+    return { codes, type: 'departement' }
   }
 }
 
 export interface TerritoireDepartementsLoader {
   getDepartementCodeByStructureId(structureId: number): Promise<null | string>
+  getDepartementsByGroupementId(groupementId: number): Promise<ReadonlyArray<string>>
 }
 
 export type TerritoireReadModel = Readonly<{

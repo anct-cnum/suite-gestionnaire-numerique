@@ -8,14 +8,19 @@ import { ResultAsync } from '@/use-cases/CommandHandler'
 import { SupprimerUnUtilisateur } from '@/use-cases/commands/SupprimerUnUtilisateur'
 
 export async function supprimerMonCompteAction(): ResultAsync<ReadonlyArray<string>> {
-  return avecJournalisationMin(async () => {
-    const sessionSub = await getSessionUtilisateurId()
+  return avecJournalisationMin(
+    async () => {
+      const sessionSub = await getSessionUtilisateurId()
 
-    const message = await new SupprimerUnUtilisateur(new PrismaUtilisateurRepository(prisma.utilisateurRecord)).handle({
-      uidUtilisateurASupprimer: sessionSub,
-      uidUtilisateurCourant: sessionSub,
-    })
+      const message = await new SupprimerUnUtilisateur(
+        new PrismaUtilisateurRepository(prisma.utilisateurRecord)
+      ).handle({
+        uidUtilisateurASupprimer: sessionSub,
+        uidUtilisateurCourant: sessionSub,
+      })
 
-    return [message]
-  })
+      return [message]
+    },
+    { ouverteAuxGroupements: true }
+  )
 }

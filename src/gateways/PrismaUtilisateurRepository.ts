@@ -168,6 +168,17 @@ export class PrismaUtilisateurRepository implements StructureDesGestionnairesReg
     })
   }
 
+  async updateGroupement(uid: UtilisateurUidState['value'], idGroupement: number): Promise<void> {
+    await this.#dataResource.update({
+      data: {
+        groupementId: idGroupement,
+      },
+      where: {
+        id: uid,
+      },
+    })
+  }
+
   async updateRegion(uid: UtilisateurUidState['value'], codeRegion: string): Promise<void> {
     await this.#dataResource.update({
       data: {
@@ -205,7 +216,8 @@ export class PrismaUtilisateurRepository implements StructureDesGestionnairesReg
     return {
       departementCode: utilisateurState.departement?.code,
       emailDeContact: utilisateurState.emailDeContact,
-      groupementId: utilisateurState.groupementUid?.value,
+      // 0 = gestionnaire de groupement sans groupement (super admin qui vient de changer de rôle)
+      groupementId: utilisateurState.groupementUid?.value === 0 ? undefined : utilisateurState.groupementUid?.value,
       inviteLe: utilisateurState.inviteLe,
       isBetaTesteur: utilisateurState.isBetaTesteur,
       isSuperAdmin: utilisateurState.isSuperAdmin,

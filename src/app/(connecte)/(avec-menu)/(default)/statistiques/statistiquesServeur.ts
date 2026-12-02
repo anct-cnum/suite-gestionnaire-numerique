@@ -3,6 +3,7 @@ import type { StatistiquesMediateursData } from '@/components/coop/Statistiques/
 import { ErrorViewModel } from '@/components/shared/ErrorViewModel'
 import { createCoopStatistiquesLoader } from '@/gateways/factories/coopLoaderFactory'
 import { PrismaLieuxCoopLoader } from '@/gateways/PrismaLieuxCoopLoader'
+import { PrismaStructuresEmployeusesCoopLoader } from '@/gateways/PrismaStructuresEmployeusesCoopLoader'
 import { clamperPeriode } from '@/shared/dispositif'
 import { uuidPattern } from '@/shared/patterns'
 import type { StatistiquesFilters } from '@/use-cases/queries/RecupererStatistiquesCoop'
@@ -61,9 +62,7 @@ export async function recupererStatistiques(
 
     // Filtre à la maille activité (structure_employeuse_main_id), pas médiateur : un médiateur ayant eu
     // plusieurs employeurs ne doit compter que pour les activités réalisées pour celle-ci.
-    const structuresEmployeusesFiltre =
-      filtres.structuresEmployeuses ??
-      (filtres.scopeFiltre.type === 'structure' ? [String(filtres.scopeFiltre.id)] : undefined)
+    const structuresEmployeusesFiltre = await structuresEmployeusesDuScope(filtres)
 
     const coopFiltres: StatistiquesFilters = {
       au: filtres.au,
@@ -105,6 +104,20 @@ export type StatistiquesSearchParams = Readonly<{
   thematiqueNonAdministratives?: string
   types?: string
 }>
+
+async function structuresEmployeusesDuScope(
+  filtres: StatistiquesPageFilters
+): Promise<ReadonlyArray<string> | undefined> {
+  const { scopeFiltre, structuresEmployeuses } = filtres
+  if (scopeFiltre.type === 'reseau') {
+    const idsDuReseau = await new PrismaStructuresEmployeusesCoopLoader().recupererIdsDuReseau(scopeFiltre.id)
+    const choisies = structuresEmployeuses ?? idsDuReseau
+    const autorisees = choisies.filter((id) => idsDuReseau.includes(id))
+    // Une liste vide vaudrait « aucun filtre », donc la vue France : aucune structure ne porte l'identifiant 0.
+    return autorisees.length > 0 ? autorisees : ['0']
+  }
+  return structuresEmployeuses ?? (scopeFiltre.type === 'structure' ? [String(scopeFiltre.id)] : undefined)
+}
 
 // Un utilisateur ne peut pas filtrer au-delà de son scope via les search params de l'URL.
 function departementsAutorises(departements: ReadonlyArray<string>, scopeFiltre: ScopeFiltre): ReadonlyArray<string> {

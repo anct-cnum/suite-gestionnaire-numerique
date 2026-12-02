@@ -1,3 +1,4 @@
+import { structuresDuReseau } from './shared/structuresDuReseau'
 import { Prisma } from '../../prisma/generated/client'
 import prisma from '../../prisma/prismaClient'
 import { ScopeFiltre } from '@/use-cases/queries/ResoudreContexte'
@@ -53,6 +54,9 @@ function conditionPerimetre(scopeFiltre: ScopeFiltre): Prisma.Sql {
   }
   if (scopeFiltre.type === 'structure') {
     return Prisma.sql`act.structure_employeuse_main_id = ${scopeFiltre.id}`
+  }
+  if (scopeFiltre.type === 'reseau') {
+    return Prisma.sql`act.structure_employeuse_main_id IN (${structuresDuReseau(scopeFiltre.id)})`
   }
   return Prisma.sql`TRUE`
 }

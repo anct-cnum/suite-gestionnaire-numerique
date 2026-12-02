@@ -1,3 +1,4 @@
+import { structuresDuReseau } from './shared/structuresDuReseau'
 import { Prisma } from '../../prisma/generated/client'
 import prisma from '../../prisma/prismaClient'
 import { alphaAsc, capitaliserMots } from '@/shared/lang'
@@ -11,7 +12,9 @@ export type CommuneOption = Readonly<{
 export class PrismaCommunesCoopLoader {
   async rechercher(recherche: string, scopeFiltre: ScopeFiltre): Promise<ReadonlyArray<CommuneOption>> {
     let rows: ReadonlyArray<CommuneRow>
-    if (scopeFiltre.type === 'structure') {
+    if (scopeFiltre.type === 'reseau' || scopeFiltre.type === 'structure') {
+      const structures =
+        scopeFiltre.type === 'reseau' ? structuresDuReseau(scopeFiltre.id) : Prisma.sql`${scopeFiltre.id}`
       rows = await prisma.$queryRaw<ReadonlyArray<CommuneRow>>`
         SELECT DISTINCT ON (a.lieu_code_insee) a.lieu_code_insee AS code_insee, ad.nom_commune, ad.code_postal
         FROM main.activites_coop a
@@ -21,10 +24,10 @@ export class PrismaCommunesCoopLoader {
           AND ad.nom_commune ILIKE '%' || ${recherche} || '%'
           AND a.personne_id IN (
               SELECT pae.personne_id FROM main.personne_affectations_emploi pae
-              WHERE pae.structure_administrative_id = ${scopeFiltre.id} AND pae.est_active = true
+              WHERE pae.structure_administrative_id IN (${structures}) AND pae.est_active = true
               UNION
               SELECT pe.id FROM min.personne_enrichie pe
-              WHERE pe.structure_employeuse_id = ${scopeFiltre.id}
+              WHERE pe.structure_employeuse_id IN (${structures})
             )
         ORDER BY a.lieu_code_insee, ad.nom_commune, ad.code_postal
         LIMIT 20

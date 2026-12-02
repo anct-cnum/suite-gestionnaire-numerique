@@ -54,6 +54,8 @@ export function sessionUtilisateurViewModelFactory(
     codeRegion: null,
     displayLiensGouvernance: false,
     email: 'martin.tartempion@example.net',
+    groupementId: null,
+    isBetaTesteur: false,
     nom: 'Tartempion',
     peutChangerDeRole: true,
     prenom: 'Martin',

@@ -58,6 +58,7 @@ export class PrismaStructureFusionRepository implements StructureFusionRepositor
 
     // Balayage des FK résiduelles que les notions ne couvrent pas (affectations source='min'…).
     await this.#repointerAffectationsResiduelles(tx, idSurvivante, idAbsorbee)
+    await this.#reporterRattachementAuReseau(tx, idSurvivante, idAbsorbee)
     const referencesCoop = await this.#repointerReferencesCoop(tx, idSurvivante, idAbsorbee)
     await soumettreSoftDelete(tx, idAbsorbee, parUtilisateur)
     await this.#journaliserSucces(tx, fusion, survivante, absorbee, referencesCoop)
@@ -180,6 +181,29 @@ export class PrismaStructureFusionRepository implements StructureFusionRepositor
     }
 
     return compteurs
+  }
+
+  // Une structure appartient à un réseau au plus (#2373) : la survivante reprend le rattachement de
+  // l'absorbée (ou son détachement) si elle n'en a pas, sinon elle garde le sien.
+  async #reporterRattachementAuReseau(
+    tx: Prisma.TransactionClient,
+    idSurvivante: number,
+    idAbsorbee: number
+  ): Promise<void> {
+    const aReporter = Prisma.sql`
+      gs.structure_administrative_id = ${idAbsorbee}
+      AND NOT EXISTS (
+        SELECT 1 FROM main.groupement_structure s WHERE s.structure_administrative_id = ${idSurvivante}
+      )
+    `
+    await journaliserUpdateBrut(
+      tx,
+      'main.groupement_structure',
+      Prisma.sql`SELECT to_jsonb(gs.*) AS ligne FROM main.groupement_structure gs WHERE ${aReporter}`,
+      async () => tx.$executeRaw`
+        UPDATE main.groupement_structure gs SET structure_administrative_id = ${idSurvivante} WHERE ${aReporter}
+      `
+    )
   }
 }
 

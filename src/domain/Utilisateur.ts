@@ -96,6 +96,13 @@ export abstract class Utilisateur extends Entity<UtilisateurState> {
     })
   }
 
+  changerGroupement(): Result<UtilisateurFailure> {
+    if (this.#isSuperAdmin && this.#isBetaTesteur) {
+      return 'OK'
+    }
+    return 'utilisateurNonAutoriseAChangerSonGroupement'
+  }
+
   changerNom(nom: string): Result<UtilisateurFailure> {
     return Exception.toResult<UtilisateurFailure>(() => {
       this.#nom = new Nom(nom)
@@ -115,7 +122,12 @@ export abstract class Utilisateur extends Entity<UtilisateurState> {
     return 'utilisateurNonAutoriseAChangerSaRegion'
   }
 
+  // L'espace groupement est réservé aux bêta-testeurs (#2372) : sans ce contrôle, un super admin
+  // prendrait un rôle dont il ne pourrait plus sortir.
   changerRole(nouveauRole: TypologieRole): Result<UtilisateurFailure> {
+    if (nouveauRole === 'Gestionnaire groupement' && !this.#isBetaTesteur) {
+      return 'utilisateurNonAutoriseAChangerSonRole'
+    }
     if (this.#isSuperAdmin) {
       this.#role = new Role(nouveauRole)
       return 'OK'
@@ -174,6 +186,7 @@ export type UtilisateurFailure =
   | 'utilisateurNonAutoriseAChangerSaRegion'
   | 'utilisateurNonAutoriseAChangerSaStructure'
   | 'utilisateurNonAutoriseAChangerSonDepartement'
+  | 'utilisateurNonAutoriseAChangerSonGroupement'
   | 'utilisateurNonAutoriseAChangerSonRole'
 
 export class Nom extends ValueObject<AttributUtilisateurState> {

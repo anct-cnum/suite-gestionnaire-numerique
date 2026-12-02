@@ -14,29 +14,32 @@ import { ModifierMesInformationsPersonnelles } from '@/use-cases/commands/Modifi
 export async function modifierMesInformationsPersonnellesAction(
   actionParams: ActionParams
 ): ResultAsync<ReadonlyArray<string>> {
-  return avecJournalisationMin(async () => {
-    const validationResult = validator.safeParse(actionParams)
+  return avecJournalisationMin(
+    async () => {
+      const validationResult = validator.safeParse(actionParams)
 
-    if (validationResult.error) {
-      return validationResult.error.issues.map(({ message }) => message)
-    }
+      if (validationResult.error) {
+        return validationResult.error.issues.map(({ message }) => message)
+      }
 
-    const message = await new ModifierMesInformationsPersonnelles(
-      new PrismaUtilisateurRepository(prisma.utilisateurRecord)
-    ).handle({
-      modification: {
-        emailDeContact: actionParams.emailDeContact,
-        nom: actionParams.nom,
-        prenom: actionParams.prenom,
-        telephone: actionParams.telephone,
-      },
-      uidUtilisateurCourant: await getSessionUtilisateurId(),
-    })
+      const message = await new ModifierMesInformationsPersonnelles(
+        new PrismaUtilisateurRepository(prisma.utilisateurRecord)
+      ).handle({
+        modification: {
+          emailDeContact: actionParams.emailDeContact,
+          nom: actionParams.nom,
+          prenom: actionParams.prenom,
+          telephone: actionParams.telephone,
+        },
+        uidUtilisateurCourant: await getSessionUtilisateurId(),
+      })
 
-    revalidatePath(actionParams.path)
+      revalidatePath(actionParams.path)
 
-    return [message]
-  })
+      return [message]
+    },
+    { ouverteAuxGroupements: true }
+  )
 }
 
 type ActionParams = Readonly<{

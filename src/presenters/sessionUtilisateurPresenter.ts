@@ -11,6 +11,8 @@ export function createSessionUtilisateurPresenter(
     codeRegion: utilisateurReadModel.regionCode,
     displayLiensGouvernance: utilisateurReadModel.displayMenusPilotage,
     email: utilisateurReadModel.email,
+    groupementId: utilisateurReadModel.groupementId,
+    isBetaTesteur: utilisateurReadModel.isBetaTesteur,
     nom: utilisateurReadModel.nom,
     peutChangerDeRole: utilisateurReadModel.isSuperAdmin,
     prenom: utilisateurReadModel.prenom,
@@ -34,6 +36,8 @@ export type SessionUtilisateurViewModel = Readonly<{
   codeRegion: null | string
   displayLiensGouvernance: boolean
   email: string
+  groupementId: null | number
+  isBetaTesteur: boolean
   nom: string
   peutChangerDeRole: boolean
   prenom: string

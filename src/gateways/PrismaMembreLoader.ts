@@ -30,6 +30,18 @@ export class PrismaMembreLoader implements MembreExistantLoader, StructurePrefec
     return membre?.gouvernanceDepartementCode ?? null
   }
 
+  // Territoire d'un hub ; vide pour un grand réseau.
+  async getDepartementsByGroupementId(groupementId: number): Promise<ReadonlyArray<string>> {
+    const departements = await prisma.$queryRaw<ReadonlyArray<{ code: string }>>`
+      SELECT departement_code AS code
+      FROM main.groupement_departement
+      WHERE groupement_id = ${groupementId}
+      ORDER BY departement_code
+    `
+
+    return departements.map((departement) => departement.code)
+  }
+
   async getDepartementsByRegionCode(codeRegion: string): Promise<ReadonlyArray<string>> {
     const departements = await prisma.departementRecord.findMany({
       orderBy: {

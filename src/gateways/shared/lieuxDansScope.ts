@@ -1,3 +1,4 @@
+import { structuresDuReseau } from './structuresDuReseau'
 import { Prisma } from '../../../prisma/generated/client'
 import departements from '../../../ressources/departements.json'
 import { FiltreGeographiqueLieux, StatutLieux } from '@/use-cases/queries/RecupererLieuxInclusion'
@@ -98,6 +99,15 @@ export function buildLieuxDansScopeCte(
     )`
   }
 
+  if (scopeFiltre.type === 'reseau') {
+    return Prisma.sql`lieux_dans_scope AS (
+      SELECT l.id
+      FROM main.lieu_inclusion l
+      WHERE ${conditionLieuDesStructures(structuresDuReseau(scopeFiltre.id))}
+        ${filtreStatut}
+    )`
+  }
+
   // Scope national : aucune restriction d'accès
   return Prisma.sql`lieux_dans_scope AS (
     SELECT l.id FROM main.lieu_inclusion l
@@ -117,15 +127,20 @@ export function buildLieuxDansScopeCte(
 // Source unique pour la liste des lieux, le filtre lieux des statistiques, le compteur
 // du tableau de bord structure et les droits de modification d'un lieu (#2092).
 export function conditionLieuDeLaStructure(structureId: number): Prisma.Sql {
+  return conditionLieuDesStructures(Prisma.sql`${structureId}`)
+}
+
+// Même règle pour plusieurs structures (grand réseau) : liste de valeurs ou sous-requête.
+export function conditionLieuDesStructures(structures: Prisma.Sql): Prisma.Sql {
   return Prisma.sql`EXISTS (
     SELECT 1 FROM main.personne_affectations_lieu pal
     WHERE pal.lieu_id = l.id AND pal.est_active = true
       AND pal.personne_id IN (
         SELECT pae.personne_id FROM main.personne_affectations_emploi pae
-        WHERE pae.structure_administrative_id = ${structureId} AND pae.est_active = true
+        WHERE pae.structure_administrative_id IN (${structures}) AND pae.est_active = true
         UNION
         SELECT pe.id FROM min.personne_enrichie pe
-        WHERE pe.structure_employeuse_id = ${structureId}
+        WHERE pe.structure_employeuse_id IN (${structures})
       )
   )`
 }

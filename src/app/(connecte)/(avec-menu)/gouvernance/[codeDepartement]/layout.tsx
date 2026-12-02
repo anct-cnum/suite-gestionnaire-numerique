@@ -21,6 +21,10 @@ export default async function Layout({ children, params }: Props): Promise<React
   const codeDepartement = (await params).codeDepartement
   const utilisateurLoader = new PrismaUtilisateurLoader()
   const utilisateur = await utilisateurLoader.findById(await getSessionUtilisateurId())
+  // Les gouvernances visibles par un groupement restent à définir (#2372) : aucune d'ici là.
+  if (utilisateur.role.type === 'gestionnaire_groupement') {
+    redirect('/tableau-de-bord')
+  }
   const gouvernanceReadModel = await new RecupererUneGouvernance(
     new PrismaGouvernanceLoader(etablirSyntheseFinanciereGouvernance),
     new PrismaUtilisateurRepository(prisma.utilisateurRecord)

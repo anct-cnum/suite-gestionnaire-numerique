@@ -40,7 +40,6 @@ describe('vérifier les droits de création d’un lieu d’inclusion (helper de
   // flag n'est plus consulté, tous les rôles de gestion peuvent créer un lieu.
   it.each([
     { nom: 'Gestionnaire département' as const, type: 'gestionnaire_departement' as const },
-    { nom: 'Gestionnaire groupement' as const, type: 'gestionnaire_groupement' as const },
     { nom: 'Gestionnaire région' as const, type: 'gestionnaire_region' as const },
     { nom: 'Gestionnaire structure' as const, type: 'gestionnaire_structure' as const },
   ])('autorise un $nom hors bêta (#1716)', async (role) => {
@@ -52,6 +51,17 @@ describe('vérifier les droits de création d’un lieu d’inclusion (helper de
 
     // THEN
     expect(verification).toStrictEqual({ statut: 'ok' })
+  })
+
+  it('refuse un Gestionnaire groupement, en lecture seule (#2372)', async () => {
+    // GIVEN
+    connecte({ isBetaTesteur: true, role: { nom: 'Gestionnaire groupement', type: 'gestionnaire_groupement' } })
+
+    // WHEN
+    const verification = await verifierDroitsCreationLieu()
+
+    // THEN
+    expect(verification).toStrictEqual({ message: 'Action réservée aux bêta-testeurs', statut: 'refus' })
   })
 })
 

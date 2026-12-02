@@ -1,3 +1,4 @@
+import { structuresDuReseau } from './shared/structuresDuReseau'
 import { Prisma } from '../../prisma/generated/client'
 import prisma from '../../prisma/prismaClient'
 import { ScopeFiltre } from '@/use-cases/queries/ResoudreContexte'
@@ -17,14 +18,16 @@ export class PrismaStructuresEmployeusesCoopLoader {
   async rechercher(recherche: string, scopeFiltre: ScopeFiltre): Promise<ReadonlyArray<StructureEmployeuseOption>> {
     let rows: ReadonlyArray<StructureRow>
 
-    if (scopeFiltre.type === 'structure') {
+    if (scopeFiltre.type === 'reseau' || scopeFiltre.type === 'structure') {
+      const structures =
+        scopeFiltre.type === 'reseau' ? structuresDuReseau(scopeFiltre.id) : Prisma.sql`${scopeFiltre.id}`
       rows = await prisma.$queryRaw<ReadonlyArray<StructureRow>>`
         SELECT DISTINCT sa.id, COALESCE(sa.denomination_antenne, sa.denomination_sirene) AS nom
         FROM main.structure_administrative sa
         JOIN min.personne_enrichie pe ON pe.structure_employeuse_id = sa.id
         WHERE COALESCE(sa.denomination_antenne, sa.denomination_sirene) IS NOT NULL
           AND COALESCE(sa.denomination_antenne, sa.denomination_sirene) ILIKE '%' || ${recherche} || '%'
-          AND sa.id = ${scopeFiltre.id}
+          AND sa.id IN (${structures})
           AND pe.is_mediateur = true
           AND pe.coop_id IS NOT NULL
           AND pe.deleted_at IS NULL
@@ -65,6 +68,13 @@ export class PrismaStructuresEmployeusesCoopLoader {
     }
 
     return rows.map((row) => ({ label: row.nom, value: String(row.id) }))
+  }
+
+  async recupererIdsDuReseau(groupementId: number): Promise<ReadonlyArray<string>> {
+    const rows = await prisma.$queryRaw<ReadonlyArray<{ structure_administrative_id: number }>>`
+      ${structuresDuReseau(groupementId)}
+    `
+    return rows.map((row) => String(row.structure_administrative_id))
   }
 
   async recupererParIds(ids: ReadonlyArray<string>): Promise<ReadonlyArray<StructureEmployeuseOption>> {

@@ -4,13 +4,15 @@ import { ReactElement } from 'react'
 
 import { construireBlocs } from './blocsTableauDeBord'
 import { blocsParContexte } from './registreBlocs'
+import AccueilGroupement from '@/components/TableauDeBord/AccueilGroupement/AccueilGroupement'
 import { getSession, getSessionUtilisateurId } from '@/gateways/NextAuthAuthentificationGateway'
 import { PrismaMembreLoader } from '@/gateways/PrismaMembreLoader'
 import { PrismaUtilisateurLoader } from '@/gateways/PrismaUtilisateurLoader'
 import { gouvernancesSelecteurPresenteur } from '@/presenters/tableauDeBord/selecteurGouvernancePresenter'
 import { perimetreRechercheDuContexte } from '@/use-cases/queries/PerimetreRechercheTerritoire'
-import { resoudreContexte, Scope } from '@/use-cases/queries/ResoudreContexte'
+import { Contexte, resoudreContexte, Scope } from '@/use-cases/queries/ResoudreContexte'
 import { TerritoireTableauDeBord } from '@/use-cases/queries/shared/TerritoireTableauDeBord'
+import { UnUtilisateurReadModel } from '@/use-cases/queries/shared/UnUtilisateurReadModel'
 
 export const metadata: Metadata = {
   title: 'Mon tableau de bord',
@@ -27,6 +29,12 @@ export default async function TableauDeBordController(): Promise<ReactElement> {
   const utilisateur = await utilisateurLoader.findById(await getSessionUtilisateurId())
 
   const contexte = await resoudreContexte(utilisateur, new PrismaMembreLoader())
+
+  // Les blocs du tableau de bord de l'espace groupement font l'objet de #2371. On reste sur cette page, qui
+  // porte le menu latéral : les listes n'en ont pas.
+  if (contexte.aCesRoles('gestionnaire_groupement')) {
+    return accueilGroupement(contexte, utilisateur)
+  }
 
   // Le gestionnaire région atterrit sur le tableau de bord de sa région (validation PO #1279).
   const codeRegion = contexte.codeRegion()
@@ -63,6 +71,16 @@ export default async function TableauDeBordController(): Promise<ReactElement> {
   const blocsElements = construireBlocs({ contexte, perimetre, prenom: utilisateur.prenom, territoire })
 
   return <>{blocs.map((bloc) => blocsElements[bloc])}</>
+}
+
+function accueilGroupement(contexte: Contexte, utilisateur: UnUtilisateurReadModel): ReactElement {
+  return (
+    <AccueilGroupement
+      groupement={contexte.idGroupement() === 0 ? null : utilisateur.role.organisation}
+      prenom={utilisateur.prenom}
+      type={contexte.scopeFiltre().type === 'departemental' ? 'hub' : 'réseau'}
+    />
+  )
 }
 
 function territoireDuScope(scope: Scope): TerritoireTableauDeBord {
