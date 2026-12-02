@@ -687,8 +687,8 @@ describe('contexte - gestion des lieux d’inclusion (#1951, ouverte par #1716)'
       role: 'gestionnaire_region' as const,
     },
     {
-      attendu: false,
-      intention: 'un gestionnaire groupement, en lecture seule (#2372)',
+      attendu: true,
+      intention: 'un gestionnaire groupement : ses lieux, comme les autres rôles (MIN-ADR-008)',
       isBetaTesteur: true,
       role: 'gestionnaire_groupement' as const,
     },

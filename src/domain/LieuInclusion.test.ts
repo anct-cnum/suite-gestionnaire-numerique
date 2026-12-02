@@ -69,6 +69,17 @@ describe('lieu d’inclusion : qui peut le modifier', () => {
       utilisateur: utilisateurFactory({ codeOrganisation: '84', role: 'Gestionnaire région' }),
     },
     {
+      attendu: true,
+      estDansLePerimetreDuGroupement: true,
+      intention: 'un gestionnaire groupement peut modifier un lieu de sa liste (MIN-ADR-008)',
+      utilisateur: utilisateurFactory({ codeOrganisation: '21', role: 'Gestionnaire groupement' }),
+    },
+    {
+      attendu: false,
+      intention: 'un gestionnaire groupement ne peut pas modifier un lieu hors de sa liste, même de son département',
+      utilisateur: utilisateurFactory({ codeOrganisation: '21', role: 'Gestionnaire groupement' }),
+    },
+    {
       attendu: false,
       intention: 'un lieu sans département n’est modifiable par aucun gestionnaire région',
       lieuSansDepartement: true,
@@ -79,14 +90,15 @@ describe('lieu d’inclusion : qui peut le modifier', () => {
     ({
       attendu,
       departementsCoportes = [],
+      estDansLePerimetreDuGroupement = false,
       estDeLaStructureDuDemandeur = false,
       lieuSansDepartement = false,
       utilisateur,
     }) => {
       // GIVEN un lieu de Paris (département 75, région 11)
       const lieu = lieuSansDepartement
-        ? { estDeLaStructureDuDemandeur }
-        : { codeDepartement: '75', codeRegion: '11', estDeLaStructureDuDemandeur }
+        ? { estDansLePerimetreDuGroupement, estDeLaStructureDuDemandeur }
+        : { codeDepartement: '75', codeRegion: '11', estDansLePerimetreDuGroupement, estDeLaStructureDuDemandeur }
 
       // WHEN
       const peutModifier = LieuInclusion.peutEtreModifiePar(utilisateur, lieu, departementsCoportes)

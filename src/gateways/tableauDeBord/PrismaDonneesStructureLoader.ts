@@ -66,41 +66,59 @@ export class PrismaDonneesStructureLoader implements DonneesStructureLoader {
     structureId: number,
     maintenant: Date
   ): Promise<DonneesStructureReadModel['accompagnementsMensuels']> {
-    const debut = new Date(maintenant.getFullYear(), maintenant.getMonth() - 5, 1)
-    const fin = new Date(maintenant.getFullYear(), maintenant.getMonth() + 1, 1)
-    const debutPeriode = `${debut.getFullYear()}-${String(debut.getMonth() + 1).padStart(2, '0')}-01`
-    const finPeriode = `${fin.getFullYear()}-${String(fin.getMonth() + 1).padStart(2, '0')}-01`
-
-    const rows = await prisma.$queryRaw<ReadonlyArray<{ mois: string; nombre: bigint }>>(
-      Prisma.sql`
-        SELECT
-          to_char(date_trunc('month', a.date), 'YYYY-MM-DD') AS mois,
-          COALESCE(SUM(a.accompagnements_count), 0)::bigint AS nombre
-        FROM coop.activites a
-        WHERE a.structure_employeuse_main_id = ${structureId}
-          AND a.suppression IS NULL
-          AND a.date >= ${debutPeriode}::date
-          AND a.date < ${finPeriode}::date
-        GROUP BY date_trunc('month', a.date)
-        ORDER BY mois
-      `
+    return recupererAccompagnementsMensuels(
+      Prisma.empty,
+      Prisma.sql`a.structure_employeuse_main_id = ${structureId}`,
+      maintenant
     )
-
-    const resultatsParMois = new Map(
-      rows.map((row) => {
-        const [year, month] = row.mois.split('-').map(Number)
-        const date = new Date(year, month - 1, 1)
-        return [date.getTime(), Number(row.nombre)]
-      })
-    )
-
-    return Array.from({ length: 6 }, (_, index) => {
-      const date = new Date(maintenant.getFullYear(), maintenant.getMonth() - 5 + index, 1)
-      const cle = date.toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' })
-      return {
-        mois: cle,
-        nombre: resultatsParMois.get(date.getTime()) ?? 0,
-      }
-    })
   }
+}
+
+// Accompagnements Coop des 6 derniers mois (mois en cours compris), un total par mois. La condition porte
+// sur l'activité `a` ; `jointure` complète la requête si la condition en a besoin. Avec jusquAujourdhui,
+// les activités datées après aujourd'hui sont écartées, comme dans la page Statistiques.
+export async function recupererAccompagnementsMensuels(
+  jointure: Prisma.Sql,
+  condition: Prisma.Sql,
+  maintenant: Date,
+  jusquAujourdhui = false
+): Promise<DonneesStructureReadModel['accompagnementsMensuels']> {
+  const debut = new Date(maintenant.getFullYear(), maintenant.getMonth() - 5, 1)
+  const fin = new Date(maintenant.getFullYear(), maintenant.getMonth() + 1, 1)
+  const debutPeriode = `${debut.getFullYear()}-${String(debut.getMonth() + 1).padStart(2, '0')}-01`
+  const finPeriode = `${fin.getFullYear()}-${String(fin.getMonth() + 1).padStart(2, '0')}-01`
+
+  const rows = await prisma.$queryRaw<ReadonlyArray<{ mois: string; nombre: bigint }>>(
+    Prisma.sql`
+      SELECT
+        to_char(date_trunc('month', a.date), 'YYYY-MM-DD') AS mois,
+        COALESCE(SUM(a.accompagnements_count), 0)::bigint AS nombre
+      FROM coop.activites a
+      ${jointure}
+      WHERE ${condition}
+        AND a.suppression IS NULL
+        AND a.date >= ${debutPeriode}::date
+        AND a.date < ${finPeriode}::date
+        ${jusquAujourdhui ? Prisma.sql`AND a.date::date <= ${maintenant.toISOString().slice(0, 10)}::date` : Prisma.empty}
+      GROUP BY date_trunc('month', a.date)
+      ORDER BY mois
+    `
+  )
+
+  const resultatsParMois = new Map(
+    rows.map((row) => {
+      const [year, month] = row.mois.split('-').map(Number)
+      const date = new Date(year, month - 1, 1)
+      return [date.getTime(), Number(row.nombre)]
+    })
+  )
+
+  return Array.from({ length: 6 }, (_, index) => {
+    const date = new Date(maintenant.getFullYear(), maintenant.getMonth() - 5 + index, 1)
+    const cle = date.toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' })
+    return {
+      mois: cle,
+      nombre: resultatsParMois.get(date.getTime()) ?? 0,
+    }
+  })
 }

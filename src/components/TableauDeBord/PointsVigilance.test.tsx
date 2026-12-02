@@ -44,4 +44,18 @@ describe('points de vigilance des lieux', () => {
     expect(boutons[0]).toHaveAttribute('href', '/liste-lieux-inclusion?fraicheur=a-actualiser')
     expect(boutons[1]).toHaveAttribute('href', '/liste-lieux-inclusion?fraicheur=a-verifier')
   })
+
+  it('sans point de vigilance, affiche le message prévu', () => {
+    // WHEN
+    renderComponent(
+      <PointsVigilance
+        messageSiVide="Aucun point de vigilance sur les lieux de votre réseau."
+        viewModel={{ lignes: [] }}
+      />
+    )
+
+    // THEN
+    expect(screen.getByText('Aucun point de vigilance sur les lieux de votre réseau.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Consulter' })).not.toBeInTheDocument()
+  })
 })

@@ -1,4 +1,5 @@
 import { GestionnaireDepartement } from './GestionnaireDepartement'
+import { GestionnaireGroupement } from './GestionnaireGroupement'
 import { GestionnaireRegion } from './GestionnaireRegion'
 import { GestionnaireStructure } from './GestionnaireStructure'
 import { Utilisateur } from './Utilisateur'
@@ -41,6 +42,12 @@ export class LieuInclusion {
       return true
     }
 
+    // Un gestionnaire de groupement modifie les lieux de sa liste : ceux de son territoire (hub) ou de ses
+    // structures (grand réseau). Le périmètre est calculé par la requête de la liste (MIN-ADR-008).
+    if (utilisateur instanceof GestionnaireGroupement) {
+      return lieu.estDansLePerimetreDuGroupement === true
+    }
+
     // Les gestionnaires de région peuvent modifier les lieux de leur région
     if (
       utilisateur instanceof GestionnaireRegion &&
@@ -80,5 +87,6 @@ export class LieuInclusion {
 type LieuAModifier = Readonly<{
   codeDepartement?: string
   codeRegion?: string
+  estDansLePerimetreDuGroupement?: boolean
   estDeLaStructureDuDemandeur: boolean
 }>

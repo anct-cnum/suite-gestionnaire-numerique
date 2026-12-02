@@ -13,7 +13,7 @@ import TitleIcon from '@/components/shared/TitleIcon/TitleIcon'
 import { GouvernancesViewModel } from '@/presenters/gouvernancesPresenter'
 
 export default function GouvernancesList(props: Props): ReactElement {
-  const { details, peutExporterLesContactsDesMembres } = props
+  const { consultables = true, details, peutExporterLesContactsDesMembres } = props
   const [detailsFiltrer, setDetailsFiltrer] = useState(details)
   const [infosFiltrer, setInfosFiltrer] = useState<InfosGouvernances>(() => getInfosFilrer(details))
 
@@ -67,7 +67,7 @@ export default function GouvernancesList(props: Props): ReactElement {
         peutExporterLesContactsDesMembres={peutExporterLesContactsDesMembres}
       />
       <GouvernancesInfos infos={infosFiltrer} />
-      <GouvernancesDetails details={detailsFiltrer} />
+      <GouvernancesDetails avecLien={consultables} details={detailsFiltrer} />
       <Drawer
         boutonFermeture="Fermer le filtre des gouvernances"
         closeDrawer={() => {
@@ -121,5 +121,6 @@ export enum FilterType {
 
 type Props = GouvernancesViewModel &
   Readonly<{
+    consultables?: boolean
     peutExporterLesContactsDesMembres: boolean
   }>

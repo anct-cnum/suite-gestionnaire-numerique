@@ -5,7 +5,7 @@ import { ReactElement } from 'react'
 
 import { PointsVigilanceLieuxViewModel } from '@/presenters/tableauDeBord/pointsVigilanceLieuxPresenter'
 
-export default function PointsVigilance({ viewModel }: Props): ReactElement {
+export default function PointsVigilance({ messageSiVide, viewModel }: Props): ReactElement {
   return (
     <section aria-labelledby="pointsVigilanceLieux" className="fr-mb-4w">
       <h2 className="fr-h4 color-blue-france fr-mb-2w" id="pointsVigilanceLieux">
@@ -21,6 +21,7 @@ export default function PointsVigilance({ viewModel }: Props): ReactElement {
           padding: '1rem',
         }}
       >
+        {viewModel.lignes.length === 0 ? <p className="fr-m-0 color-blue-france">{messageSiVide}</p> : null}
         {viewModel.lignes.map((ligne) => (
           <div
             key={ligne.url}
@@ -47,5 +48,6 @@ export default function PointsVigilance({ viewModel }: Props): ReactElement {
 }
 
 type Props = Readonly<{
+  messageSiVide?: string
   viewModel: PointsVigilanceLieuxViewModel
 }>

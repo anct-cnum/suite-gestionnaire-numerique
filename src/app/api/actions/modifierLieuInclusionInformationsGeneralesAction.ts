@@ -28,43 +28,46 @@ const MESSAGES_ECHEC: Readonly<Record<Failure, string>> = {
 export async function modifierLieuInclusionInformationsGeneralesAction(
   actionParams: ActionParams
 ): ResultAsync<ReadonlyArray<string>> {
-  return avecJournalisationMin(async () => {
-    const validationResult = validator.safeParse(actionParams)
-    if (validationResult.error) {
-      return validationResult.error.issues.map(({ message }) => message)
-    }
+  return avecJournalisationMin(
+    async () => {
+      const validationResult = validator.safeParse(actionParams)
+      if (validationResult.error) {
+        return validationResult.error.issues.map(({ message }) => message)
+      }
 
-    // Vérification des droits (session, [bêta], lieu, rôle)
-    const droits = await verifierDroitsLieu(validationResult.data.structureId, {
-      action: 'modifier',
-      reserveAuxBetaTesteurs: true,
-    })
-    if (droits.statut === 'refus') {
-      return [droits.message]
-    }
+      // Vérification des droits (session, [bêta], lieu, rôle)
+      const droits = await verifierDroitsLieu(validationResult.data.structureId, {
+        action: 'modifier',
+        reserveAuxBetaTesteurs: true,
+      })
+      if (droits.statut === 'refus') {
+        return [droits.message]
+      }
 
-    const modification = await construireModification(validationResult.data)
-    if (typeof modification === 'string') {
-      return [modification]
-    }
+      const modification = await construireModification(validationResult.data)
+      if (typeof modification === 'string') {
+        return [modification]
+      }
 
-    const result = await new ModifierLieuInclusionInformationsGenerales(
-      new ApiBanGeocodingGateway(),
-      new PrismaLieuInclusionRepository(),
-      new Date()
-    ).handle({
-      modification,
-      structureId: validationResult.data.structureId,
-    })
+      const result = await new ModifierLieuInclusionInformationsGenerales(
+        new ApiBanGeocodingGateway(),
+        new PrismaLieuInclusionRepository(),
+        new Date()
+      ).handle({
+        modification,
+        structureId: validationResult.data.structureId,
+      })
 
-    if (result !== 'OK') {
-      return [MESSAGES_ECHEC[result]]
-    }
+      if (result !== 'OK') {
+        return [MESSAGES_ECHEC[result]]
+      }
 
-    revalidatePath(validationResult.data.path)
+      revalidatePath(validationResult.data.path)
 
-    return ['OK']
-  })
+      return ['OK']
+    },
+    { ouverteAuxGroupements: true }
+  )
 }
 
 // Maquettes V6 : tous les champs sont saisis par l'utilisateur, le SIRET n'étant qu'un

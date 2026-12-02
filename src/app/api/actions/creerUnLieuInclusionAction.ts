@@ -24,40 +24,43 @@ const MESSAGES_ECHEC: Readonly<Record<Failure, string>> = {
 // Création d'un lieu d'inclusion depuis MIN (#1495). Retour discriminé : l'identifiant
 // créé sert à rediriger vers la fiche.
 export async function creerUnLieuInclusionAction(actionParams: ActionParams): Promise<ResultatCreationLieu> {
-  return avecJournalisationMin(async () => {
-    const validationResult = validator.safeParse(actionParams)
-    if (validationResult.error) {
-      return erreur(validationResult.error.issues.map(({ message }) => message))
-    }
+  return avecJournalisationMin(
+    async () => {
+      const validationResult = validator.safeParse(actionParams)
+      if (validationResult.error) {
+        return erreur(validationResult.error.issues.map(({ message }) => message))
+      }
 
-    const droits = await verifierDroitsCreationLieu()
-    if (droits.statut === 'refus') {
-      return erreur([droits.message])
-    }
+      const droits = await verifierDroitsCreationLieu()
+      if (droits.statut === 'refus') {
+        return erreur([droits.message])
+      }
 
-    const creation = await construireCreation(validationResult.data)
-    if (typeof creation === 'string') {
-      return erreur([creation])
-    }
+      const creation = await construireCreation(validationResult.data)
+      if (typeof creation === 'string') {
+        return erreur([creation])
+      }
 
-    const result = await new CreerUnLieuInclusion(
-      new ApiBanGeocodingGateway(),
-      new PrismaLieuInclusionRepository(),
-      new Date()
-    ).handle({ creation, visiblePourCartographie: validationResult.data.visiblePourCartographie })
+      const result = await new CreerUnLieuInclusion(
+        new ApiBanGeocodingGateway(),
+        new PrismaLieuInclusionRepository(),
+        new Date()
+      ).handle({ creation, visiblePourCartographie: validationResult.data.visiblePourCartographie })
 
-    if (typeof result === 'string') {
-      return erreur([MESSAGES_ECHEC[result]])
-    }
+      if (typeof result === 'string') {
+        return erreur([MESSAGES_ECHEC[result]])
+      }
 
-    revalidatePath('/liste-lieux-inclusion')
+      revalidatePath('/liste-lieux-inclusion')
 
-    return {
-      lieuId: String(result.lieuId),
-      statut: 'cree',
-      visibilitePourCartographieForcee: result.visibilitePourCartographieForcee,
-    }
-  })
+      return {
+        lieuId: String(result.lieuId),
+        statut: 'cree',
+        visibilitePourCartographieForcee: result.visibilitePourCartographieForcee,
+      }
+    },
+    { ouverteAuxGroupements: true }
+  )
 }
 
 export type ResultatCreationLieu =

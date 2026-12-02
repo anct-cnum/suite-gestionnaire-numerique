@@ -170,6 +170,19 @@ describe('menu lateral', () => {
     }
   )
 
+  it("étant gestionnaire de groupement, quand j'affiche le menu latéral, alors Gouvernances mène à la liste (#2372)", () => {
+    // WHEN
+    render(
+      <menuActifContext.Provider value="/">
+        <MenuLateral contexte={new Contexte('gestionnaire_groupement', [{ code: '21', type: 'groupement' }])} />
+      </menuActifContext.Provider>
+    )
+
+    // THEN
+    const nav = screen.getByRole('navigation', { name: 'Menu inclusion numérique' })
+    expect(within(nav).getByRole('link', { name: 'Gouvernances' })).toHaveAttribute('href', '/gouvernances/list')
+  })
+
   it("étant administrateur dispositif, quand j'affiche le menu latéral, alors Rapports et Statistiques s'affichent", () => {
     // WHEN
     render(

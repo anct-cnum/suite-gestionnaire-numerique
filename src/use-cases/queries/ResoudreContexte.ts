@@ -144,14 +144,14 @@ export class Contexte {
 
   // Gestion des lieux d'inclusion (création, édition, suppression, visibilité carto) :
   // ouverte à tous les rôles de gestion depuis #1716. Le flag bêta qui la refermait
-  // pendant la recette n'est plus consulté. Exception : l'espace groupement est en lecture seule (#2372).
+  // pendant la recette n'est plus consulté. Les groupements suivent la même règle (MIN-ADR-008).
   //
   // Ce qui gouverne les droits reste en aval : LieuInclusion.peutEtreModifiePar contrôle
   // le périmètre lieu par lieu, et la création n'en contrôle aucun (décision produit
   // #2226, voir LieuInclusion.peutEtreCreePar). Cette méthode demeure le point unique
   // où refermer la fonctionnalité si l'ANCT revenait sur la décision.
   peutGererLesLieux(): boolean {
-    return this.role !== 'gestionnaire_groupement'
+    return true
   }
 
   peutGererStructure(structureId: number, codesDepartements: ReadonlyArray<string>): boolean {

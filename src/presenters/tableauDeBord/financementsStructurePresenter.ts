@@ -9,7 +9,8 @@ import { ErrorReadModel } from '@/use-cases/queries/shared/ErrorReadModel'
 // On fond ici les enveloppes Conum dans la ventilation et le total pour que la somme = le total.
 export function financementsStructurePresenter(
   readModel: ErrorReadModel | FinancementsStructureReadModel,
-  enveloppesConseillerNumerique: ReadonlyArray<EnveloppeConseillerNumeriqueReadModel> = []
+  enveloppesConseillerNumerique: ReadonlyArray<EnveloppeConseillerNumeriqueReadModel> = [],
+  formaterTotal: (montant: number) => string = formatMontant
 ): ErrorViewModel | FinancementsStructureViewModel {
   if (isErrorReadModel(readModel)) {
     return {
@@ -29,7 +30,7 @@ export function financementsStructurePresenter(
 
   return {
     nombreDeFinancementsEngagesParLEtat: readModel.nombreDeFinancementsEngagesParLEtat,
-    totalFinancements: formatMontant(totalFinancements),
+    totalFinancements: formaterTotal(totalFinancements),
     ventilationSubventionsParEnveloppe: ventilation.map(({ label, montant }) => {
       const couleur = obtenirCouleurEnveloppe(label)
       return {

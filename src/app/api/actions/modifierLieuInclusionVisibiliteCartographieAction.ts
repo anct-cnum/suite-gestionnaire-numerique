@@ -12,33 +12,36 @@ import { ModifierLieuInclusionVisibiliteCartographie } from '@/use-cases/command
 export async function modifierLieuInclusionVisibiliteCartographieAction(
   actionParams: ActionParams
 ): ResultAsync<ReadonlyArray<string>> {
-  return avecJournalisationMin(async () => {
-    // Validation des paramètres
-    const validationResult = validator.safeParse(actionParams)
-    if (validationResult.error) {
-      return validationResult.error.issues.map(({ message }) => message)
-    }
+  return avecJournalisationMin(
+    async () => {
+      // Validation des paramètres
+      const validationResult = validator.safeParse(actionParams)
+      if (validationResult.error) {
+        return validationResult.error.issues.map(({ message }) => message)
+      }
 
-    // Vérification des droits (session, [bêta], lieu, rôle)
-    const droits = await verifierDroitsLieu(actionParams.lieuId, { action: 'modifier', reserveAuxBetaTesteurs: true })
-    if (droits.statut === 'refus') {
-      return [droits.message]
-    }
+      // Vérification des droits (session, [bêta], lieu, rôle)
+      const droits = await verifierDroitsLieu(actionParams.lieuId, { action: 'modifier', reserveAuxBetaTesteurs: true })
+      if (droits.statut === 'refus') {
+        return [droits.message]
+      }
 
-    // Appel du Use Case
-    const result = await new ModifierLieuInclusionVisibiliteCartographie(
-      new PrismaLieuInclusionRepository(),
-      new Date()
-    ).handle({
-      lieuId: actionParams.lieuId,
-      visiblePourCartographie: actionParams.visiblePourCartographie,
-    })
+      // Appel du Use Case
+      const result = await new ModifierLieuInclusionVisibiliteCartographie(
+        new PrismaLieuInclusionRepository(),
+        new Date()
+      ).handle({
+        lieuId: actionParams.lieuId,
+        visiblePourCartographie: actionParams.visiblePourCartographie,
+      })
 
-    // Invalider le cache de la page
-    revalidatePath(validationResult.data.path)
+      // Invalider le cache de la page
+      revalidatePath(validationResult.data.path)
 
-    return [result]
-  })
+      return [result]
+    },
+    { ouverteAuxGroupements: true }
+  )
 }
 
 type ActionParams = Readonly<{

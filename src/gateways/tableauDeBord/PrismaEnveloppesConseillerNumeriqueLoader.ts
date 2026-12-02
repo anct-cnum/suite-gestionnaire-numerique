@@ -31,6 +31,10 @@ export class PrismaEnveloppesConseillerNumeriqueLoader implements EnveloppesCons
   }
 
   async getParStructure(structureId: number): Promise<EnveloppesConseillerNumeriqueReadModel> {
+    return this.getParStructures([structureId])
+  }
+
+  async getParStructures(structureIds: ReadonlyArray<number>): Promise<EnveloppesConseillerNumeriqueReadModel> {
     try {
       const rows = await prisma.$queryRaw<Array<QueryResult>>`
         WITH agg AS (
@@ -39,7 +43,7 @@ export class PrismaEnveloppesConseillerNumeriqueLoader implements EnveloppesCons
             COALESCE(SUM(s.montant_subvention_v2), 0)::bigint AS total_v2
           FROM main.subvention s
           JOIN main.poste p ON p.id = s.poste_id
-          WHERE p.structure_id = ${structureId}
+          WHERE p.structure_id = ANY(${[...structureIds]}::int[])
         )
         SELECT
           e.libelle,
@@ -69,8 +73,8 @@ export class PrismaEnveloppesConseillerNumeriqueLoader implements EnveloppesCons
       }
     } catch (error) {
       reportLoaderError(error, 'PrismaEnveloppesConseillerNumeriqueLoader', {
-        operation: 'getParStructure',
-        structureId,
+        operation: 'getParStructures',
+        structureIds,
       })
       return { enveloppes: [] }
     }

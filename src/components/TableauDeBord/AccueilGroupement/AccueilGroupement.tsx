@@ -13,7 +13,6 @@ export default function AccueilGroupement({ groupement, prenom, type }: Props): 
           : `Bienvenue sur l’espace de pilotage de votre ${type} - ${groupement}`}
       </p>
       <hr className="fr-hr" />
-      <p>Les chiffres de votre tableau de bord arrivent bientôt. D’ici là, vos données sont accessibles par le menu.</p>
     </>
   )
 }

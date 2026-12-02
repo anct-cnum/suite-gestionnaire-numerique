@@ -11,6 +11,13 @@ export class PrismaFinancementsStructureLoader implements FinancementsStructureL
   readonly #membreDao = prisma.membreRecord
 
   async get(structureId: number): Promise<ErrorReadModel | FinancementsStructureReadModel> {
+    return this.getPourStructures([structureId])
+  }
+
+  // Financements engagés pour un ensemble de structures (espace groupement, #2371).
+  async getPourStructures(
+    structureIds: ReadonlyArray<number>
+  ): Promise<ErrorReadModel | FinancementsStructureReadModel> {
     try {
       const membres = await this.#membreDao.findMany({
         include: {
@@ -29,7 +36,7 @@ export class PrismaFinancementsStructureLoader implements FinancementsStructureL
             },
           },
         },
-        where: { structureId },
+        where: { structureId: { in: [...structureIds] } },
       })
 
       const subventionsParEnveloppe = new Map<string, { enveloppeTotale: number; total: number }>()
@@ -63,7 +70,7 @@ export class PrismaFinancementsStructureLoader implements FinancementsStructureL
     } catch (error) {
       reportLoaderError(error, 'PrismaFinancementsStructureLoader', {
         operation: 'get',
-        structureId,
+        structureIds,
       })
       return {
         message: 'Impossible de récupérer les données de financement',

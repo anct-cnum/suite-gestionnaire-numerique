@@ -1,4 +1,5 @@
 import prisma from '../../../../../prisma/prismaClient'
+import { GestionnaireGroupement } from '@/domain/GestionnaireGroupement'
 import { GestionnaireStructure } from '@/domain/GestionnaireStructure'
 import { LieuInclusion } from '@/domain/LieuInclusion'
 import { Utilisateur } from '@/domain/Utilisateur'
@@ -40,6 +41,7 @@ export async function verifierDroitsLieu(lieuId: string, options: Options): Prom
     {
       codeDepartement: lieu.codeDepartement,
       codeRegion: lieu.codeRegion,
+      estDansLePerimetreDuGroupement: await estLieuDuPerimetreDuGroupement(utilisateur, Number(lieuId)),
       estDeLaStructureDuDemandeur: await estLieuDeLaStructureDuDemandeur(utilisateur, Number(lieuId)),
     },
     await departementsCoportesParLeDemandeur(utilisateur)
@@ -74,6 +76,18 @@ export async function estLieuDeLaStructureDuDemandeur(utilisateur: Utilisateur, 
     return false
   }
   return new PrismaLieuxDeLaStructureLoader().estLieuDeLaStructure(lieuId, utilisateur.state.structureUid.value)
+}
+
+// Un lieu est au groupement du demandeur s'il figure dans sa liste des lieux (MIN-ADR-008).
+export async function estLieuDuPerimetreDuGroupement(utilisateur: Utilisateur, lieuId: number): Promise<boolean> {
+  if (!(utilisateur instanceof GestionnaireGroupement)) {
+    return false
+  }
+  const contexte = await resoudreContexte(
+    await new PrismaUtilisateurLoader().findById(utilisateur.state.uid.value),
+    new PrismaMembreLoader()
+  )
+  return new PrismaLieuxDeLaStructureLoader().estDansLaListe(lieuId, contexte.scopeLieux())
 }
 
 type VerificationDroitsLieu =
