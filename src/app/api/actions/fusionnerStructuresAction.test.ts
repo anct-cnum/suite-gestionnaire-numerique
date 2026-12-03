@@ -8,11 +8,11 @@ import { FusionnerStructures } from '@/use-cases/commands/FusionnerStructures'
 import { utilisateurReadModelFactory } from '@/use-cases/testHelper'
 
 describe('fusionner des structures action', () => {
-  it('fusionne et purge le cache quand un bêta-testeur confirme', async () => {
+  it('fusionne et purge le cache quand un administrateur confirme, même non bêta-testeur', async () => {
     // GIVEN
     vi.spyOn(ssoGateway, 'getSessionUtilisateurId').mockResolvedValueOnce(1)
     vi.spyOn(PrismaUtilisateurLoader.prototype, 'findById').mockResolvedValueOnce(
-      utilisateurReadModelFactory({ isBetaTesteur: true })
+      utilisateurReadModelFactory({ isBetaTesteur: false })
     )
     vi.spyOn(FusionnerStructures.prototype, 'handle').mockResolvedValueOnce('OK')
     vi.spyOn(nextCache, 'revalidatePath').mockImplementationOnce(() => undefined)
@@ -34,11 +34,11 @@ describe('fusionner des structures action', () => {
     expect(messages).toStrictEqual(['OK'])
   })
 
-  it('refuse la fusion à un administrateur non bêta-testeur, même si la comparaison lui est visible', async () => {
+  it('refuse la fusion à un utilisateur qui n’est pas administrateur', async () => {
     // GIVEN
     vi.spyOn(ssoGateway, 'getSessionUtilisateurId').mockResolvedValueOnce(1)
     vi.spyOn(PrismaUtilisateurLoader.prototype, 'findById').mockResolvedValueOnce(
-      utilisateurReadModelFactory({ isBetaTesteur: false })
+      utilisateurReadModelFactory({ role: { ...utilisateurReadModelFactory().role, type: 'gestionnaire_departement' } })
     )
     const handle = vi.spyOn(FusionnerStructures.prototype, 'handle')
 
@@ -50,7 +50,7 @@ describe('fusionner des structures action', () => {
     })
 
     // THEN
-    expect(messages).toStrictEqual(['Action réservée aux administrateurs autorisés'])
+    expect(messages).toStrictEqual(['Action réservée aux administrateurs'])
     expect(handle).not.toHaveBeenCalled()
   })
 

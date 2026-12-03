@@ -28,12 +28,13 @@ export async function fusionnerStructuresAction(actionParams: ActionParams): Pro
       return validationResult.error.issues.map(({ message }) => message)
     }
 
-    // Garde : la comparaison est visible par tout administrateur, mais seul un bêta-testeur peut fusionner.
+    // Garde : la comparaison et la fusion sont ouvertes à tous les administrateurs, comme l'administration
+    // des groupements (#2399).
     const utilisateurId = await getSessionUtilisateurId()
     const utilisateur = await new PrismaUtilisateurLoader().findById(utilisateurId)
     const contexte = await resoudreContexte(utilisateur, new PrismaMembreLoader())
-    if (!contexte.aCesRoles('administrateur_dispositif') || !contexte.isBetaTesteur) {
-      return ['Action réservée aux administrateurs autorisés']
+    if (!contexte.aCesRoles('administrateur_dispositif')) {
+      return ['Action réservée aux administrateurs']
     }
 
     // Fusion séquentielle : chaque absorbée est fusionnée dans la (même) survivante, une transaction

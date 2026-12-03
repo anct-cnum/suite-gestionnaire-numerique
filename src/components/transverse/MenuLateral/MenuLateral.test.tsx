@@ -143,7 +143,7 @@ describe('menu lateral', () => {
     expect(within(nav).getByRole('link', { name: 'Statistiques' })).toHaveAttribute('href', '/statistiques')
   })
 
-  it("étant administrateur dispositif, quand j'affiche le menu latéral, alors le lien Groupements s'affiche", () => {
+  it("étant administrateur dispositif, même non bêta-testeur, quand j'affiche le menu latéral, alors les liens Groupements et Doublons de structures s'affichent", () => {
     // WHEN
     render(
       <menuActifContext.Provider value="/">
@@ -154,9 +154,13 @@ describe('menu lateral', () => {
     // THEN
     const nav = screen.getByRole('navigation', { name: 'Menu inclusion numérique' })
     expect(within(nav).getByRole('link', { name: 'Groupements' })).toHaveAttribute('href', '/groupements')
+    expect(within(nav).getByRole('link', { name: 'Doublons de structures' })).toHaveAttribute(
+      'href',
+      '/structures-doublons'
+    )
   })
 
-  it("n'étant pas administrateur dispositif, quand j'affiche le menu latéral, alors le lien Groupements ne s'affiche pas", () => {
+  it("n'étant pas administrateur dispositif, quand j'affiche le menu latéral, alors les liens Groupements et Doublons de structures ne s'affichent pas", () => {
     // WHEN
     render(
       <menuActifContext.Provider value="/">
@@ -167,6 +171,7 @@ describe('menu lateral', () => {
     // THEN
     const nav = screen.getByRole('navigation', { name: 'Menu inclusion numérique' })
     expect(within(nav).queryByRole('link', { name: 'Groupements' })).not.toBeInTheDocument()
+    expect(within(nav).queryByRole('link', { name: 'Doublons de structures' })).not.toBeInTheDocument()
   })
 
   it.each([
@@ -343,7 +348,7 @@ describe('menu lateral', () => {
     expect(structures).toHaveAttribute('href', '/liste-structures')
   })
 
-  it("étant un bêta-testeur, quand j'affiche le menu latéral, alors la section BÊTA TESTEUR s'affiche avec les liens des structures administratives et des doublons", () => {
+  it("étant un bêta-testeur, quand j'affiche le menu latéral, alors la section BÊTA TESTEUR s'affiche avec les liens des structures administratives et des appariements", () => {
     // WHEN
     render(
       <menuActifContext.Provider value="/">
@@ -356,8 +361,6 @@ describe('menu lateral', () => {
     expect(within(nav).getByText('DÉVELOPPEUR', { selector: 'p' })).toBeInTheDocument()
     const structuresAdministratives = within(nav).getByRole('link', { name: 'Structures administratives' })
     expect(structuresAdministratives).toHaveAttribute('href', '/liste-structures-administratives')
-    const doublons = within(nav).getByRole('link', { name: 'Doublons de structures' })
-    expect(doublons).toHaveAttribute('href', '/structures-doublons')
     const appariements = within(nav).getByRole('link', { name: 'Appariements de lieux' })
     expect(appariements).toHaveAttribute('href', '/appariements-lieux')
   })

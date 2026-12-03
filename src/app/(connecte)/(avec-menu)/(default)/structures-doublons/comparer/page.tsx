@@ -53,7 +53,7 @@ export default async function ComparerStructuresController({ searchParams }: Pro
           { label: 'Examiner' },
         ]}
       />
-      <ComparerStructures peutFusionner={contexte.isBetaTesteur} viewModel={viewModel} />
+      <ComparerStructures peutFusionner={contexte.aCesRoles('administrateur_dispositif')} viewModel={viewModel} />
     </>
   )
 }

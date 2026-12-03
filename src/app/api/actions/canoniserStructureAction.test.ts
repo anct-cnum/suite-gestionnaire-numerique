@@ -8,11 +8,11 @@ import { CanoniserStructure } from '@/use-cases/commands/CanoniserStructure'
 import { utilisateurReadModelFactory } from '@/use-cases/testHelper'
 
 describe('canoniser une structure action', () => {
-  it('canonise et purge le cache quand un bêta-testeur confirme', async () => {
+  it('canonise et purge le cache quand un administrateur confirme, même non bêta-testeur', async () => {
     // GIVEN
     vi.spyOn(ssoGateway, 'getSessionUtilisateurId').mockResolvedValueOnce(1)
     vi.spyOn(PrismaUtilisateurLoader.prototype, 'findById').mockResolvedValueOnce(
-      utilisateurReadModelFactory({ isBetaTesteur: true })
+      utilisateurReadModelFactory({ isBetaTesteur: false })
     )
     vi.spyOn(CanoniserStructure.prototype, 'handle').mockResolvedValueOnce('OK')
     vi.spyOn(nextCache, 'revalidatePath').mockImplementationOnce(() => undefined)
@@ -49,17 +49,17 @@ describe('canoniser une structure action', () => {
     expect(messages).toStrictEqual(['Une structure canonique existe déjà pour ce SIRET : fusionnez-la plutôt'])
   })
 
-  it('refuse l’action à un utilisateur non bêta-testeur', async () => {
+  it('refuse l’action à un utilisateur qui n’est pas administrateur', async () => {
     // GIVEN
     vi.spyOn(ssoGateway, 'getSessionUtilisateurId').mockResolvedValueOnce(1)
     vi.spyOn(PrismaUtilisateurLoader.prototype, 'findById').mockResolvedValueOnce(
-      utilisateurReadModelFactory({ isBetaTesteur: false })
+      utilisateurReadModelFactory({ role: { ...utilisateurReadModelFactory().role, type: 'gestionnaire_departement' } })
     )
 
     // WHEN
     const messages = await canoniserStructureAction({ path: '/structures-doublons', structureId: 3 })
 
     // THEN
-    expect(messages).toStrictEqual(['Action réservée aux administrateurs autorisés'])
+    expect(messages).toStrictEqual(['Action réservée aux administrateurs'])
   })
 })

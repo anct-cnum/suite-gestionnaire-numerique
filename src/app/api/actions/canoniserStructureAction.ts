@@ -27,12 +27,12 @@ export async function canoniserStructureAction(actionParams: ActionParams): Prom
       return validationResult.error.issues.map(({ message }) => message)
     }
 
-    // Garde : opération réservée aux bêta-testeurs.
+    // Garde : réservé aux administrateurs, comme la fusion des doublons.
     const utilisateurId = await getSessionUtilisateurId()
     const utilisateur = await new PrismaUtilisateurLoader().findById(utilisateurId)
     const contexte = await resoudreContexte(utilisateur, new PrismaMembreLoader())
-    if (!contexte.aCesRoles('administrateur_dispositif') || !contexte.isBetaTesteur) {
-      return ['Action réservée aux administrateurs autorisés']
+    if (!contexte.aCesRoles('administrateur_dispositif')) {
+      return ['Action réservée aux administrateurs']
     }
 
     const result = await new CanoniserStructure(
