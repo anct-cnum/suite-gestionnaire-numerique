@@ -4,7 +4,10 @@ import { getSession, getSessionUtilisateurId } from '@/gateways/NextAuthAuthenti
 import { PrismaMembreLoader } from '@/gateways/PrismaMembreLoader'
 import { PrismaRechercheTerritoiresLoader } from '@/gateways/PrismaRechercheTerritoiresLoader'
 import { PrismaUtilisateurLoader } from '@/gateways/PrismaUtilisateurLoader'
-import { perimetreRechercheDuContexte } from '@/use-cases/queries/PerimetreRechercheTerritoire'
+import {
+  perimetreRechercheDuContexte,
+  perimetreRechercheDuGroupement,
+} from '@/use-cases/queries/PerimetreRechercheTerritoire'
 import { RechercherTerritoires, TerritoiresTrouvesReadModel } from '@/use-cases/queries/RechercherTerritoires'
 import { resoudreContexte } from '@/use-cases/queries/ResoudreContexte'
 
@@ -17,7 +20,9 @@ export async function GET(request: NextRequest): Promise<NextResponse<null | Ter
 
   const utilisateur = await new PrismaUtilisateurLoader().findById(await getSessionUtilisateurId())
   const contexte = await resoudreContexte(utilisateur, new PrismaMembreLoader())
-  const perimetre = perimetreRechercheDuContexte(contexte)
+  // Le périmètre du tableau de bord, ou celui des filtres géographiques des listes d'un groupement (#2372 RG8).
+  const perimetre =
+    perimetreRechercheDuContexte(contexte) ?? (await perimetreRechercheDuGroupement(contexte, new PrismaMembreLoader()))
   if (perimetre === null) {
     return NextResponse.json(null, { status: 403 })
   }

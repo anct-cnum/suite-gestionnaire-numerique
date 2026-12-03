@@ -63,6 +63,25 @@ export class PrismaListeAidantsMediateursLoader implements ListeAidantsMediateur
     }
   }
 
+  // Personne employée par la structure ou par une structure du réseau (scope structure ou reseau).
+  private buildConditionPersonneDesStructures(
+    scopeFiltre: Readonly<{ id: number; type: 'reseau' | 'structure' }>,
+    anciens?: boolean
+  ): Prisma.Sql {
+    const structures =
+      scopeFiltre.type === 'reseau' ? structuresDuReseau(scopeFiltre.id) : Prisma.sql`${scopeFiltre.id}`
+    const filtreEmploiStructure = anciens ? Prisma.empty : Prisma.sql`AND pae.est_active = true`
+    return Prisma.sql`(
+      pe.structure_employeuse_id IN (${structures})
+      OR EXISTS (
+        SELECT 1 FROM main.personne_affectations_emploi pae
+        WHERE pae.personne_id = pe.id
+          AND pae.structure_administrative_id IN (${structures})
+          ${filtreEmploiStructure}
+      )
+    )`
+  }
+
   private buildFiltreActif(anciens?: boolean): Prisma.Sql {
     if (anciens) {
       return Prisma.empty
@@ -73,18 +92,27 @@ export class PrismaListeAidantsMediateursLoader implements ListeAidantsMediateur
     )`
   }
 
+  // Intersection du filtre géographique avec le scope (départements, structure ou réseau, #2372 RG8).
+  private buildIntersectionAvecLeScope(filtres: FiltresListeAidants): Prisma.Sql {
+    const { anciens, scopeFiltre } = filtres
+    if (scopeFiltre.type === 'departemental') {
+      return Prisma.sql`AND a.departement = ANY(${[...scopeFiltre.codes]})`
+    }
+    if (scopeFiltre.type === 'reseau' || scopeFiltre.type === 'structure') {
+      return Prisma.sql`AND ${this.buildConditionPersonneDesStructures(scopeFiltre, anciens)}`
+    }
+    return Prisma.empty
+  }
+
   // Étape 1 — Périmètre d'accès : "qui ai-je le droit de voir ?"
   // Le filtre géographique explicite (UI) prend le pas sur le scope, mais reste intersecté
-  // avec le scope departemental (défense en profondeur — décision PO #1279).
+  // avec lui (défense en profondeur — décision PO #1279, #2372 RG8).
   private buildScopeCte(filtres: FiltresListeAidants): Prisma.Sql {
     const { anciens, geographique, scopeFiltre } = filtres
     const filtreActif = this.buildFiltreActif(anciens)
 
     if (geographique) {
-      const intersectionScope =
-        scopeFiltre.type === 'departemental'
-          ? Prisma.sql`AND a.departement = ANY(${[...scopeFiltre.codes]})`
-          : Prisma.empty
+      const intersectionScope = this.buildIntersectionAvecLeScope(filtres)
       if (geographique.type === 'epci') {
         return Prisma.sql`personnes_dans_scope AS (
           SELECT pe.id
@@ -133,22 +161,11 @@ export class PrismaListeAidantsMediateursLoader implements ListeAidantsMediateur
     }
 
     if (scopeFiltre.type === 'reseau' || scopeFiltre.type === 'structure') {
-      const structures =
-        scopeFiltre.type === 'reseau' ? structuresDuReseau(scopeFiltre.id) : Prisma.sql`${scopeFiltre.id}`
-      const filtreEmploiStructure = anciens ? Prisma.empty : Prisma.sql`AND pae.est_active = true`
       return Prisma.sql`personnes_dans_scope AS (
         SELECT pe.id
         FROM min.personne_enrichie pe
         WHERE (pe.est_actuellement_mediateur_en_poste = true OR pe.est_actuellement_aidant_numerique_en_poste = true)
-          AND (
-            pe.structure_employeuse_id IN (${structures})
-            OR EXISTS (
-              SELECT 1 FROM main.personne_affectations_emploi pae
-              WHERE pae.personne_id = pe.id
-                AND pae.structure_administrative_id IN (${structures})
-                ${filtreEmploiStructure}
-            )
-          )
+          AND ${this.buildConditionPersonneDesStructures(scopeFiltre, anciens)}
       )`
     }
 

@@ -36,8 +36,11 @@ export default function ListeLieuxInclusionFiltre({
   const frrCheckboxId = useId()
   const horsZonePrioritaireCheckboxId = useId()
   const fraicheurSelectId = useId()
+  // Gestionnaire de groupement : territoires de son périmètre, recoupés avec lui côté serveur (#2372 RG8).
   const peutFiltrerGeographiquement =
-    utilisateurRole === 'Administrateur dispositif' || utilisateurRole === 'Gestionnaire région'
+    utilisateurRole === 'Administrateur dispositif' ||
+    utilisateurRole === 'Gestionnaire région' ||
+    utilisateurRole === 'Gestionnaire groupement'
 
   const typologiesTerritoire = [
     {

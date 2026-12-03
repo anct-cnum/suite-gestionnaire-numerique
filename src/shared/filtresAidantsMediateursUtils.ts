@@ -1,5 +1,6 @@
 import epci from '../../ressources/epci.json'
 import { TypologieRole } from '@/domain/Role'
+import { peutFiltrerDansSonPerimetre } from '@/shared/filtreGeographiquePerimetre'
 import {
   FiltreFormations,
   FiltreGeographique,
@@ -253,12 +254,16 @@ function construireFiltreGeographique(
     return undefined
   }
 
-  if (utilisateurRole === 'Gestionnaire région' && scopeFiltre.type === 'departemental') {
-    // Le département est validé contre le scope ; l'EPCI est intersecté avec le scope en SQL (décision PO #1279).
+  if (peutFiltrerDansSonPerimetre(utilisateurRole, scopeFiltre)) {
+    // Le département est validé contre un scope departemental ; l'EPCI, et le département d'un réseau,
+    // sont intersectés avec le scope en SQL (décision PO #1279, #2372 RG8).
     if (estRenseigne(codeEpci)) {
       return { code: codeEpci, type: 'epci' }
     }
-    if (estRenseigne(codeDepartement) && scopeFiltre.codes.includes(codeDepartement)) {
+    if (
+      estRenseigne(codeDepartement) &&
+      (scopeFiltre.type !== 'departemental' || scopeFiltre.codes.includes(codeDepartement))
+    ) {
       return { code: codeDepartement, type: 'departement' }
     }
   }

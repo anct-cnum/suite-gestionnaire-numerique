@@ -22,8 +22,11 @@ export default function ListeAidantsMediateursFiltre({
   const [selectedRoles, setSelectedRoles] = useState<Array<string>>([])
   const [selectedHabilitations, setSelectedHabilitations] = useState<Array<string>>([])
   const [selectedFormations, setSelectedFormations] = useState<Array<string>>([])
+  // Gestionnaire de groupement : territoires de son périmètre, recoupés avec lui côté serveur (#2372 RG8).
   const peutFiltrerGeographiquement =
-    utilisateurRole === 'Administrateur dispositif' || utilisateurRole === 'Gestionnaire région'
+    utilisateurRole === 'Administrateur dispositif' ||
+    utilisateurRole === 'Gestionnaire région' ||
+    utilisateurRole === 'Gestionnaire groupement'
 
   // Synchroniser l'état du filtre avec les filtres actuels
   useEffect(() => {

@@ -69,6 +69,36 @@ describe('lieux d’inclusion de ma structure (#2092)', () => {
     })
   })
 
+  describe('filtre département d’un grand réseau : recoupé avec ses lieux (#2372 RG8)', () => {
+    afterEach(nettoyer)
+
+    it.each([
+      { attendu: [LIEU], intention: 'un lieu du réseau dans le département filtré est listé', rattacher: true },
+      { attendu: [], intention: 'un lieu hors réseau dans le département filtré n’est pas listé', rattacher: false },
+    ])('$intention', async ({ attendu, rattacher }) => {
+      // GIVEN
+      await creerLeLieuEtLesStructures('75056')
+      await affecterUnSalarie(MA_STRUCTURE)
+      await creerUnGroupement({ id: RESEAU, nom: 'Réseau de test', type: 'grand_reseau' })
+      await prisma.groupementStructureRecord.create({
+        data: {
+          groupementId: RESEAU,
+          origine: 'import',
+          structureAdministrativeId: rattacher ? MA_STRUCTURE : AUTRE_EMPLOYEUR,
+        },
+      })
+
+      // WHEN
+      const lieux = await prisma.$queryRaw<ReadonlyArray<Readonly<{ id: number }>>>`
+        WITH ${buildLieuxDansScopeCte({ id: RESEAU, type: 'reseau' }, 'actif', { code: '75', type: 'departement' })}
+        SELECT id FROM lieux_dans_scope WHERE id = ${LIEU}
+      `
+
+      // THEN
+      expect(lieux.map(({ id }) => id)).toStrictEqual(attendu)
+    })
+  })
+
   describe('lieux de ma structure : définition unique pour le listing et la modification (#2092)', () => {
     afterEach(nettoyer)
 

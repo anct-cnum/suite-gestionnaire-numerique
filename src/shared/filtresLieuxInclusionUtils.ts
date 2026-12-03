@@ -1,5 +1,6 @@
 import epci from '../../ressources/epci.json'
 import { TypologieRole } from '@/domain/Role'
+import { peutFiltrerDansSonPerimetre } from '@/shared/filtreGeographiquePerimetre'
 import { couleurParSlugFraicheur, libellesFraicheur, SlugFraicheur } from '@/shared/fraicheur'
 import { FiltreGeographiqueLieux, FiltresListeLieux } from '@/use-cases/queries/RecupererLieuxInclusion'
 import { ScopeLieux } from '@/use-cases/queries/ResoudreContexte'
@@ -210,12 +211,17 @@ function construireFiltreGeographiqueLieux(
     return undefined
   }
 
-  if (utilisateurRole === 'Gestionnaire région' && scopeFiltre.type === 'departemental') {
-    // Le département est validé contre le scope ; l'EPCI est intersecté avec le scope en SQL (décision PO #1279).
+  if (peutFiltrerDansSonPerimetre(utilisateurRole, scopeFiltre)) {
+    // Le département est validé contre un scope departemental ; l'EPCI, et le département d'un réseau,
+    // sont intersectés avec le scope en SQL (décision PO #1279, #2372 RG8).
     if (codeEpci) {
       return { code: codeEpci, type: 'epci' }
     }
-    if (codeDepartement !== undefined && codeDepartement !== '' && scopeFiltre.codes.includes(codeDepartement)) {
+    if (
+      codeDepartement !== undefined &&
+      codeDepartement !== '' &&
+      (scopeFiltre.type !== 'departemental' || scopeFiltre.codes.includes(codeDepartement))
+    ) {
       return { code: codeDepartement, type: 'departement' }
     }
   }

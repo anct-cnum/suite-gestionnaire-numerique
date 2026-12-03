@@ -2,6 +2,7 @@ import departements from '../../ressources/departements.json'
 import epci from '../../ressources/epci.json'
 import regions from '../../ressources/regions.json'
 import { TypologieRole } from '@/domain/Role'
+import { peutFiltrerDansSonPerimetre } from '@/shared/filtreGeographiquePerimetre'
 import {
   FiltreGeographiqueStructures,
   FiltreLabellisationStructures,
@@ -11,7 +12,8 @@ import { ScopeFiltre } from '@/use-cases/queries/ResoudreContexte'
 
 /**
  * Construit les filtres pour le loader à partir des paramètres d'URL et du scope utilisateur.
- * Le filtre géographique est disponible en scope national et pour les gestionnaires région (limité à leur région).
+ * Le filtre géographique est disponible en scope national, pour les gestionnaires région (limité à leur région)
+ * et pour les gestionnaires de groupement (limité à leur périmètre, #2372 RG8).
  */
 export function buildFiltresListeStructures(
   params: FiltresListeStructuresURLParams,
@@ -30,11 +32,16 @@ export function buildFiltresListeStructures(
     } else if (codeDepartement !== undefined && codeDepartement !== '') {
       geographique = { code: codeDepartement, type: 'departement' }
     }
-  } else if (utilisateurRole === 'Gestionnaire région' && scopeFiltre.type === 'departemental') {
-    // Le département est validé contre le scope ; l'EPCI est intersecté avec le scope en SQL (décision PO #1279).
+  } else if (peutFiltrerDansSonPerimetre(utilisateurRole, scopeFiltre)) {
+    // Le département est validé contre un scope departemental ; l'EPCI, et le département d'un réseau,
+    // sont intersectés avec le scope en SQL (décision PO #1279, #2372 RG8).
     if (codeEpci !== undefined && codeEpci !== '') {
       geographique = { code: codeEpci, type: 'epci' }
-    } else if (codeDepartement !== undefined && codeDepartement !== '' && scopeFiltre.codes.includes(codeDepartement)) {
+    } else if (
+      codeDepartement !== undefined &&
+      codeDepartement !== '' &&
+      (scopeFiltre.type !== 'departemental' || scopeFiltre.codes.includes(codeDepartement))
+    ) {
       geographique = { code: codeDepartement, type: 'departement' }
     }
   }

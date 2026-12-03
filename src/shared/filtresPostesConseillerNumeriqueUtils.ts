@@ -1,7 +1,10 @@
 import departements from '../../ressources/departements.json'
 import epci from '../../ressources/epci.json'
 import regions from '../../ressources/regions.json'
+import { TypologieRole } from '@/domain/Role'
+import { peutFiltrerDansSonPerimetre } from '@/shared/filtreGeographiquePerimetre'
 import { EtatPoste } from '@/use-cases/queries/RecupererLesPostesConseillerNumerique'
+import { ScopeFiltre } from '@/use-cases/queries/ResoudreContexte'
 
 // Types pour les filtres internes utilisés dans les composants
 export interface FiltresPostesConseillerNumeriqueInternes {
@@ -186,6 +189,39 @@ export function getActivePostesConseillerNumeriqueFilters(
   return filtres
 }
 
+/**
+ * Filtre géographique effectivement appliqué aux postes (page et export), selon le périmètre :
+ * - scope national : région, département (sans région) et EPCI ;
+ * - gestionnaire région ou de groupement (#2372 RG8) : département de son périmètre et EPCI. Le département
+ *   est validé contre un scope departemental ; l'EPCI, et le département d'un réseau, sont intersectés
+ *   avec le scope en SQL (décision PO #1279) ;
+ * - autres : aucun.
+ */
+export function filtreGeographiquePostesEffectif(
+  filtres: Readonly<{ codeDepartement?: string; codeEpci?: string; codeRegion?: string }>,
+  scopeFiltre: ScopeFiltre,
+  utilisateurRole: TypologieRole
+): FiltreGeographiquePostesEffectif {
+  if (scopeFiltre.type === 'national') {
+    return {
+      codeDepartement: filtres.codeRegion === undefined ? filtres.codeDepartement : undefined,
+      codeEpci: filtres.codeEpci,
+      codeRegion: filtres.codeRegion,
+    }
+  }
+  if (peutFiltrerDansSonPerimetre(utilisateurRole, scopeFiltre)) {
+    const departementAutorise =
+      filtres.codeDepartement !== undefined &&
+      (scopeFiltre.type !== 'departemental' || scopeFiltre.codes.includes(filtres.codeDepartement))
+    return {
+      codeDepartement: departementAutorise ? filtres.codeDepartement : undefined,
+      codeEpci: filtres.codeEpci,
+      codeRegion: undefined,
+    }
+  }
+  return { codeDepartement: undefined, codeEpci: undefined, codeRegion: undefined }
+}
+
 function filtreGeographiqueActif(
   codeEpci: null | string,
   codeDepartement: null | string,
@@ -243,6 +279,12 @@ interface BuildFiltresResult {
   typesEmployeur?: Array<string>
   typesPoste?: Array<string>
 }
-
 type DepartementJson = Readonly<{ code: string; nom: string; regionCode: string }>
+
 type RegionJson = Readonly<{ code: string; nom: string }>
+
+type FiltreGeographiquePostesEffectif = Readonly<{
+  codeDepartement: string | undefined
+  codeEpci: string | undefined
+  codeRegion: string | undefined
+}>

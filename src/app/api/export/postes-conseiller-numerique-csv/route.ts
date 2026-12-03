@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 
+import { TypologieRole } from '@/domain/Role'
 import { getSession, getSessionUtilisateurId } from '@/gateways/NextAuthAuthentificationGateway'
 import { PrismaMembreLoader } from '@/gateways/PrismaMembreLoader'
 import { PrismaPostesConseillerNumeriqueLoader } from '@/gateways/PrismaPostesConseillerNumeriqueLoader'
 import { PrismaUtilisateurLoader } from '@/gateways/PrismaUtilisateurLoader'
 import { formaterEnDateFrancaise } from '@/presenters/shared/date'
 import { escapeCSV } from '@/shared/csv'
-import { buildFiltresPostesConseillerNumerique } from '@/shared/filtresPostesConseillerNumeriqueUtils'
+import {
+  buildFiltresPostesConseillerNumerique,
+  filtreGeographiquePostesEffectif,
+} from '@/shared/filtresPostesConseillerNumeriqueUtils'
 import { PosteConseillerNumeriqueReadModel } from '@/use-cases/queries/RecupererLesPostesConseillerNumerique'
 import { resoudreContexte } from '@/use-cases/queries/ResoudreContexte'
 
@@ -56,16 +60,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       )
     }
 
-    const estGestionnaireRegion = utilisateur.role.nom === 'Gestionnaire région' && scopeFiltre.type === 'departemental'
-    // Le département est validé contre le scope ; l'EPCI est intersecté avec le scope en SQL (décision PO #1279)
-    const filtreDepartementAutorise =
-      (estAdmin && filtres.codeRegion === undefined) ||
-      (estGestionnaireRegion &&
-        filtres.codeDepartement !== undefined &&
-        scopeFiltre.codes.includes(filtres.codeDepartement))
-    const codeDepartementEffectif = filtreDepartementAutorise ? filtres.codeDepartement : undefined
-    const codeEpciEffectif = estAdmin || estGestionnaireRegion ? filtres.codeEpci : undefined
-    const codeRegionEffectif = estAdmin ? filtres.codeRegion : undefined
+    const {
+      codeDepartement: codeDepartementEffectif,
+      codeEpci: codeEpciEffectif,
+      codeRegion: codeRegionEffectif,
+    } = filtreGeographiquePostesEffectif(filtres, scopeFiltre, utilisateur.role.nom as TypologieRole)
 
     const postesLoader = new PrismaPostesConseillerNumeriqueLoader()
     const postesReadModel = await postesLoader.get({
