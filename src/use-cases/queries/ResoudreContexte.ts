@@ -132,6 +132,19 @@ export class Contexte {
     ).length
   }
 
+  // Modification des informations d'un aidant (fiche et action serveur, même règle) : celui qui gère sa
+  // structure employeuse (département de l'adresse de l'employeur). Sans employeur, personne ne gère
+  // l'aidant : seul un administrateur peut le modifier.
+  peutGererAidant(structureEmployeuseId: null | number, codeDepartementEmployeur: null | string): boolean {
+    if (structureEmployeuseId === null) {
+      return this.estNational()
+    }
+    return this.peutGererStructure(
+      structureEmployeuseId,
+      codeDepartementEmployeur === null ? [] : [codeDepartementEmployeur]
+    )
+  }
+
   peutGererGouvernance(codeDepartement: string): boolean {
     return this.scopes.some(
       (scope) =>
