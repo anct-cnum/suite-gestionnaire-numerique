@@ -214,6 +214,15 @@ function sectionPilotageParContexte(contexte: Contexte, avecMesureImpact: boolea
     })
   }
 
+  // Administration des hubs et grands réseaux (#2399).
+  if (estAdmin) {
+    menus.push({
+      icon: 'community-line',
+      label: 'Groupements',
+      url: () => '/groupements',
+    })
+  }
+
   menus.push({
     customIcon: `${process.env.NEXT_PUBLIC_HOST}/conum-full.svg`,
     label: 'Suivi des postes CoNum',

@@ -143,6 +143,32 @@ describe('menu lateral', () => {
     expect(within(nav).getByRole('link', { name: 'Statistiques' })).toHaveAttribute('href', '/statistiques')
   })
 
+  it("étant administrateur dispositif, quand j'affiche le menu latéral, alors le lien Groupements s'affiche", () => {
+    // WHEN
+    render(
+      <menuActifContext.Provider value="/">
+        <MenuLateral contexte={contexteAdminDispositif} />
+      </menuActifContext.Provider>
+    )
+
+    // THEN
+    const nav = screen.getByRole('navigation', { name: 'Menu inclusion numérique' })
+    expect(within(nav).getByRole('link', { name: 'Groupements' })).toHaveAttribute('href', '/groupements')
+  })
+
+  it("n'étant pas administrateur dispositif, quand j'affiche le menu latéral, alors le lien Groupements ne s'affiche pas", () => {
+    // WHEN
+    render(
+      <menuActifContext.Provider value="/">
+        <MenuLateral contexte={contexteParDefaut} />
+      </menuActifContext.Provider>
+    )
+
+    // THEN
+    const nav = screen.getByRole('navigation', { name: 'Menu inclusion numérique' })
+    expect(within(nav).queryByRole('link', { name: 'Groupements' })).not.toBeInTheDocument()
+  })
+
   it.each([
     { contexte: contexteParDefaut, intention: 'gestionnaire de région' },
     { contexte: contexteGouvernance, intention: 'gestionnaire de structure coporteur' },

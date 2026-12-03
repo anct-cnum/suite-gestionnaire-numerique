@@ -35,7 +35,7 @@ export default function SelecteurStructure({ ariaControlsId }: Props): ReactElem
   )
 }
 
-async function chargerLesStructures(search: string): Promise<Array<StructureOption>> {
+export async function chargerLesStructures(search: string): Promise<Array<StructureOption>> {
   // Le seuil de 3 caracteres ne s'applique pas aux identifiants de structure, qui peuvent etre courts
   if (search.length < 3 && !/^\d+$/.test(search)) {
     return []
@@ -51,6 +51,12 @@ async function chargerLesStructures(search: string): Promise<Array<StructureOpti
     value: Number(uneStructure.uid),
   }))
 }
+
+export type StructureOption = Readonly<{
+  isFne: boolean
+  label: string
+  value: number
+}>
 
 function formatOptionLabel(option: StructureOption): ReactElement {
   return (
@@ -78,10 +84,4 @@ function formatOptionLabel(option: StructureOption): ReactElement {
 
 type Props = Readonly<{
   ariaControlsId: string
-}>
-
-type StructureOption = Readonly<{
-  isFne: boolean
-  label: string
-  value: number
 }>
