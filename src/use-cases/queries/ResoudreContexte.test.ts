@@ -212,6 +212,42 @@ describe('résoudre contexte - scopes', () => {
     expect(contexte.scopes).toStrictEqual([])
   })
 
+  it.each([
+    {
+      attendu: true,
+      intention: 'un administrateur modifie un aidant sans employeur',
+      role: 'administrateur_dispositif',
+    },
+    {
+      attendu: false,
+      intention: 'un gestionnaire de département ne modifie pas un aidant sans employeur',
+      role: 'gestionnaire_departement',
+    },
+    {
+      attendu: false,
+      intention: 'un gestionnaire de structure ne modifie pas un aidant sans employeur',
+      role: 'gestionnaire_structure',
+    },
+  ] as const)('peutGererAidant — $intention', async ({ attendu, role }) => {
+    // GIVEN
+    const utilisateur = utilisateurAvecRole(role, { departementCode: '15', structureId: 42 })
+    const contexte = await resoudreContexte(utilisateur, loaderStub())
+
+    // WHEN / THEN
+    expect(contexte.peutGererAidant(null, null)).toBe(attendu)
+  })
+
+  it('peutGererAidant — avec employeur, même règle que la gestion de la structure employeuse', async () => {
+    // GIVEN
+    const utilisateur = utilisateurAvecRole('gestionnaire_departement', { departementCode: '15' })
+    const contexte = await resoudreContexte(utilisateur, loaderStub())
+
+    // WHEN / THEN
+    expect(contexte.peutGererAidant(42, '15')).toBe(true)
+    expect(contexte.peutGererAidant(42, '93')).toBe(false)
+    expect(contexte.peutGererAidant(42, null)).toBe(false)
+  })
+
   it('peutGererStructure — admin peut gérer', async () => {
     // GIVEN
     const utilisateur = utilisateurAvecRole('administrateur_dispositif')

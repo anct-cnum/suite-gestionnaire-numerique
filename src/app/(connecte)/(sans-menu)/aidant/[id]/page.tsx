@@ -53,12 +53,13 @@ async function AidantPage({ params }: Props): Promise<ReactElement> {
   const session = await getSession()
   let peutModifierInfosPerso = false
 
-  if (session && aidantResult.structureEmployeuseId !== null) {
+  if (session) {
     const utilisateur = await new PrismaUtilisateurLoader().findById(await getSessionUtilisateurId())
     const contexte = await resoudreContexte(utilisateur, new PrismaMembreLoader())
-    const codesDepartements =
-      aidantResult.codeDepartementEmployeur !== null ? [aidantResult.codeDepartementEmployeur] : []
-    peutModifierInfosPerso = contexte.peutGererStructure(aidantResult.structureEmployeuseId, codesDepartements)
+    peutModifierInfosPerso = contexte.peutGererAidant(
+      aidantResult.structureEmployeuseId,
+      aidantResult.codeDepartementEmployeur
+    )
   }
 
   const presentedData = presentAidantDetails(aidantResult, peutModifierInfosPerso)

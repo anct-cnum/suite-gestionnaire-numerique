@@ -28,14 +28,10 @@ export async function modifierInformationsPersonnellesAidantAction(
       return ["Une erreur est survenue. Les modifications n'ont pas été enregistrées. Veuillez réessayer."]
     }
 
-    if (aidantResult.structureEmployeuseId !== null) {
-      const utilisateur = await new PrismaUtilisateurLoader().findById(await getSessionUtilisateurId())
-      const contexte = await resoudreContexte(utilisateur, new PrismaMembreLoader())
-      const codesDepartements =
-        aidantResult.codeDepartementEmployeur !== null ? [aidantResult.codeDepartementEmployeur] : []
-      if (!contexte.peutGererStructure(aidantResult.structureEmployeuseId, codesDepartements)) {
-        return ["Vous n'avez pas les droits pour modifier les informations de cet aidant."]
-      }
+    const utilisateur = await new PrismaUtilisateurLoader().findById(await getSessionUtilisateurId())
+    const contexte = await resoudreContexte(utilisateur, new PrismaMembreLoader())
+    if (!contexte.peutGererAidant(aidantResult.structureEmployeuseId, aidantResult.codeDepartementEmployeur)) {
+      return ["Vous n'avez pas les droits pour modifier les informations de cet aidant."]
     }
 
     const emails = actionParams.emails
