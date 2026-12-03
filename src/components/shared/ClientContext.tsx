@@ -22,6 +22,7 @@ import { changerMonRoleAction } from '@/app/api/actions/changerMonRoleAction'
 import { creerUnLieuInclusionAction } from '@/app/api/actions/creerUnLieuInclusionAction'
 import { deciderAppariementLieuAction } from '@/app/api/actions/deciderAppariementLieuAction'
 import { definirUnCoPorteurAction } from '@/app/api/actions/definirUnCoPorteurAction'
+import { detacherUneStructureDUnReseauAction } from '@/app/api/actions/detacherUneStructureDUnReseauAction'
 import { fusionnerStructuresAction } from '@/app/api/actions/fusionnerStructuresAction'
 import { inviterUnUtilisateurAction } from '@/app/api/actions/inviterUnUtilisateurAction'
 import { modifierAdresseStructureAction } from '@/app/api/actions/modifierAdresseStructureAction'
@@ -41,6 +42,7 @@ import { modifierUneNoteDeContexteAction } from '@/app/api/actions/modifierUneNo
 import { modifierUneNoteDeContextualisationAction } from '@/app/api/actions/modifierUneNoteDeContextualisationAction'
 import { modifierUneNotePriveeAction } from '@/app/api/actions/modifierUneNotePriveeAction'
 import { previsualiserAdresseAction } from '@/app/api/actions/previsualiserAdresseAction'
+import { rattacherUneStructureAUnReseauAction } from '@/app/api/actions/rattacherUneStructureAUnReseauAction'
 import { rechercherAdressesAction } from '@/app/api/actions/rechercherAdressesAction'
 import { rechercherLieuxInclusionSimilairesAction } from '@/app/api/actions/rechercherLieuxInclusionSimilairesAction'
 import { rechercherUneEntrepriseAction } from '@/app/api/actions/rechercherUneEntrepriseAction'
@@ -89,6 +91,7 @@ export default function ClientContext({
       creerUnLieuInclusionAction,
       deciderAppariementLieuAction,
       definirUnCoPorteurAction,
+      detacherUneStructureDUnReseauAction,
       fusionnerStructuresAction,
       inviterUnUtilisateurAction,
       modifierAdresseStructureAction,
@@ -109,6 +112,7 @@ export default function ClientContext({
       modifierUneNotePriveeAction,
       pathname,
       previsualiserAdresseAction,
+      rattacherUneStructureAUnReseauAction,
       rechercherAdressesAction,
       rechercherLieuxInclusionSimilairesAction,
       rechercherUneEntrepriseAction,
@@ -158,6 +162,7 @@ export type ClientContextProviderValue = Readonly<{
   creerUnLieuInclusionAction: typeof creerUnLieuInclusionAction
   deciderAppariementLieuAction: typeof deciderAppariementLieuAction
   definirUnCoPorteurAction: typeof definirUnCoPorteurAction
+  detacherUneStructureDUnReseauAction: typeof detacherUneStructureDUnReseauAction
   fusionnerStructuresAction: typeof fusionnerStructuresAction
   inviterUnUtilisateurAction: typeof inviterUnUtilisateurAction
   modifierAdresseStructureAction: typeof modifierAdresseStructureAction
@@ -178,6 +183,7 @@ export type ClientContextProviderValue = Readonly<{
   modifierUneNotePriveeAction: typeof modifierUneNotePriveeAction
   pathname: string
   previsualiserAdresseAction: typeof previsualiserAdresseAction
+  rattacherUneStructureAUnReseauAction: typeof rattacherUneStructureAUnReseauAction
   rechercherAdressesAction: typeof rechercherAdressesAction
   rechercherLieuxInclusionSimilairesAction: typeof rechercherLieuxInclusionSimilairesAction
   rechercherUneEntrepriseAction: typeof rechercherUneEntrepriseAction
