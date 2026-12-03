@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { perimetreRechercheDuContexte } from './PerimetreRechercheTerritoire'
+import {
+  DepartementsDuReseauLoader,
+  perimetreRechercheDuContexte,
+  perimetreRechercheDuGroupement,
+} from './PerimetreRechercheTerritoire'
 import { PerimetreRechercheTerritoires } from './RechercherTerritoires'
 import { Contexte, Scope } from './ResoudreContexte'
 import { RoleUtilisateur } from './shared/UnUtilisateurReadModel'
@@ -84,3 +88,65 @@ describe('périmètre de recherche territoriale du contexte', () => {
     expect(perimetre).toStrictEqual(perimetreAttendu)
   })
 })
+
+describe('périmètre de recherche territoriale des filtres d’un groupement', () => {
+  it('un hub est limité aux départements de son territoire', async () => {
+    // GIVEN
+    const contexte = new Contexte('gestionnaire_groupement', [
+      { code: '1', type: 'groupement' },
+      { code: '01', type: 'territoire' },
+      { code: '69', type: 'territoire' },
+    ])
+
+    // WHEN
+    const perimetre = await perimetreRechercheDuGroupement(contexte, loaderDepartements({}))
+
+    // THEN
+    expect(perimetre).toStrictEqual({ codesDepartement: ['01', '69'], type: 'departements' })
+  })
+
+  it('un grand réseau est limité aux départements de ses structures', async () => {
+    // GIVEN
+    const contexte = new Contexte('gestionnaire_groupement', [{ code: '21', type: 'groupement' }])
+
+    // WHEN
+    const perimetre = await perimetreRechercheDuGroupement(contexte, loaderDepartements({ 21: ['33', '75'] }))
+
+    // THEN
+    expect(perimetre).toStrictEqual({ codesDepartement: ['33', '75'], type: 'departements' })
+  })
+
+  it('un gestionnaire de groupement sans groupement n’a aucun département', async () => {
+    // GIVEN
+    const contexte = new Contexte('gestionnaire_groupement', [])
+
+    // WHEN
+    const perimetre = await perimetreRechercheDuGroupement(contexte, loaderDepartements({}))
+
+    // THEN
+    expect(perimetre).toStrictEqual({ codesDepartement: [], type: 'departements' })
+  })
+
+  it('un autre rôle n’est pas concerné, et un groupement n’ouvre pas le périmètre du tableau de bord', async () => {
+    // GIVEN
+    const contexteRegion = new Contexte('gestionnaire_region', [{ code: '69', type: 'departement' }])
+    const contexteGroupement = new Contexte('gestionnaire_groupement', [{ code: '69', type: 'territoire' }])
+
+    // WHEN
+    const perimetre = await perimetreRechercheDuGroupement(contexteRegion, loaderDepartements({}))
+
+    // THEN
+    expect(perimetre).toBeNull()
+    expect(perimetreRechercheDuContexte(contexteGroupement)).toBeNull()
+  })
+})
+
+function loaderDepartements(
+  departementsParReseau: Readonly<Record<number, ReadonlyArray<string>>>
+): DepartementsDuReseauLoader {
+  return {
+    async departementsDesStructuresDuReseau(groupementId: number): Promise<ReadonlyArray<string>> {
+      return Promise.resolve(departementsParReseau[groupementId] ?? [])
+    },
+  }
+}

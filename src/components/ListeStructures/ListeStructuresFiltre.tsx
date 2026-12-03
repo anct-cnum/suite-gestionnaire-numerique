@@ -19,7 +19,9 @@ export default function ListeStructuresFiltre({
   utilisateurRole,
 }: Props): ReactElement {
   const selectLabellisationId = useId()
-  const peutFiltrerGeographiquement = estScopeNational || utilisateurRole === 'Gestionnaire région'
+  // Gestionnaire de groupement : territoires de son périmètre, recoupés avec lui côté serveur (#2372 RG8).
+  const peutFiltrerGeographiquement =
+    estScopeNational || utilisateurRole === 'Gestionnaire région' || utilisateurRole === 'Gestionnaire groupement'
   const [selectedZone, setSelectedZone] = useState(territoireDepuisCodes(currentFilters))
   const [cleReinitialisation, setCleReinitialisation] = useState(0)
   const [selectedLabellisation, setSelectedLabellisation] = useState('')

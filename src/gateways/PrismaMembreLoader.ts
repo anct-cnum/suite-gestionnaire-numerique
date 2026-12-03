@@ -1,8 +1,27 @@
+import { structuresDuReseau } from './shared/structuresDuReseau'
 import prisma from '../../prisma/prismaClient'
 import { StructurePrefectureDuDepartementLoader } from '@/use-cases/commands/InviterUnUtilisateur'
 import { MembreExistantLoader } from '@/use-cases/commands/RejoindreUneGouvernance'
+import { DepartementsDuReseauLoader } from '@/use-cases/queries/PerimetreRechercheTerritoire'
 
-export class PrismaMembreLoader implements MembreExistantLoader, StructurePrefectureDuDepartementLoader {
+export class PrismaMembreLoader
+  implements DepartementsDuReseauLoader, MembreExistantLoader, StructurePrefectureDuDepartementLoader
+{
+  // Départements où un réseau a au moins une structure (adresse de la fiche), pour ses filtres
+  // géographiques (#2372 RG8).
+  async departementsDesStructuresDuReseau(groupementId: number): Promise<ReadonlyArray<string>> {
+    const departements = await prisma.$queryRaw<ReadonlyArray<{ code: string }>>`
+      SELECT DISTINCT a.departement AS code
+      FROM main.structure_administrative sa
+      JOIN main.adresse a ON a.id = sa.adresse_id
+      WHERE sa.id IN (${structuresDuReseau(groupementId)})
+        AND a.departement IS NOT NULL
+      ORDER BY code
+    `
+
+    return departements.map((departement) => departement.code)
+  }
+
   async existePourStructureDansGouvernance(structureId: number, codeDepartement: string): Promise<boolean> {
     const membre = await prisma.membreRecord.findFirst({
       select: {

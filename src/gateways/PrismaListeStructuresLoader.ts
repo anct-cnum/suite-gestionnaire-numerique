@@ -62,15 +62,12 @@ export class PrismaListeStructuresLoader implements ListeStructuresLoader {
 
   // Étape 1 — Périmètre d'accès : "quelles structures ai-je le droit de voir ?"
   // Le filtre géographique explicite (UI) prend le pas sur le scope, mais reste intersecté
-  // avec le scope departemental (défense en profondeur — décision PO #1279).
+  // avec lui (défense en profondeur — décision PO #1279) : départements, structure ou réseau (#2372 RG8).
   private buildScopeCte(filtres: FiltresListeStructures): Prisma.Sql {
     const { geographique, scopeFiltre } = filtres
 
     if (geographique) {
-      const intersectionScope =
-        scopeFiltre.type === 'departemental'
-          ? Prisma.sql`AND a.departement = ANY(${[...scopeFiltre.codes]})`
-          : Prisma.empty
+      const intersectionScope = intersectionStructuresAvecLeScope(scopeFiltre)
       if (geographique.type === 'epci') {
         return Prisma.sql`structures_dans_scope AS (
           SELECT sa.id
@@ -315,4 +312,17 @@ interface StructureQueryResult {
   possede_poste_actif: boolean
   siret: null | string
   typologie: null | string
+}
+
+function intersectionStructuresAvecLeScope(scopeFiltre: FiltresListeStructures['scopeFiltre']): Prisma.Sql {
+  switch (scopeFiltre.type) {
+    case 'departemental':
+      return Prisma.sql`AND a.departement = ANY(${[...scopeFiltre.codes]})`
+    case 'national':
+      return Prisma.empty
+    case 'reseau':
+      return Prisma.sql`AND sa.id IN (${structuresDuReseau(scopeFiltre.id)})`
+    case 'structure':
+      return Prisma.sql`AND sa.id = ${scopeFiltre.id}`
+  }
 }

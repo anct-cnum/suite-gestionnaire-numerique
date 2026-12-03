@@ -17,3 +17,27 @@ export function perimetreRechercheDuContexte(contexte: Contexte): null | Perimet
   // aucune navigation territoriale, donc pas de périmètre de recherche.
   return null
 }
+
+// Filtres géographiques des listes d'un gestionnaire de groupement (#2372 RG8) : les départements de son
+// territoire (hub) ou ceux de ses structures (grand réseau). Distinct de perimetreRechercheDuContexte :
+// il n'ouvre pas les tableaux de bord territoriaux. Vide si le groupement n'a ni territoire ni structure.
+export async function perimetreRechercheDuGroupement(
+  contexte: Contexte,
+  loader: DepartementsDuReseauLoader
+): Promise<null | PerimetreRechercheTerritoires> {
+  if (!contexte.aCesRoles('gestionnaire_groupement')) {
+    return null
+  }
+  const scope = contexte.scopeFiltre()
+  if (scope.type === 'departemental') {
+    return { codesDepartement: scope.codes, type: 'departements' }
+  }
+  if (scope.type === 'reseau') {
+    return { codesDepartement: await loader.departementsDesStructuresDuReseau(scope.id), type: 'departements' }
+  }
+  return { codesDepartement: [], type: 'departements' }
+}
+
+export interface DepartementsDuReseauLoader {
+  departementsDesStructuresDuReseau(groupementId: number): Promise<ReadonlyArray<string>>
+}

@@ -80,7 +80,12 @@ export default async function StatistiquesController({ searchParams }: Props): P
     filtreTagsDisponible ? new PrismaTagsCoopLoader().recupererVisibles(scopeFiltre) : Promise.resolve([]),
   ])
   const tagsSelectionnes = tagsDisponibles.filter((tag) => tagsActifs.includes(tag.value))
-  const departementsOptions = departementsParScope(scopeFiltre)
+  // Grand réseau : les départements de ses structures (#2372 RG8).
+  const codesDepartementsDuReseau =
+    scopeFiltre.type === 'reseau'
+      ? await new PrismaMembreLoader().departementsDesStructuresDuReseau(scopeFiltre.id)
+      : []
+  const departementsOptions = departementsParScope(scopeFiltre, codesDepartementsDuReseau)
   const departementsSelectionnes = departementsOptions.filter((opt) => (filtres.departements ?? []).includes(opt.value))
   const nomStructure = structureDuScope.at(0)?.label
   const titre = nomStructure === undefined ? 'Statistiques médiation numérique' : `Statistiques de ${nomStructure}`
@@ -202,7 +207,10 @@ export default async function StatistiquesController({ searchParams }: Props): P
   )
 }
 
-function departementsParScope(scopeFiltre: ScopeFiltre): ReadonlyArray<FiltreOption> {
+function departementsParScope(
+  scopeFiltre: ScopeFiltre,
+  codesDepartementsDuReseau: ReadonlyArray<string>
+): ReadonlyArray<FiltreOption> {
   const tous = [...departementsJson]
     .sort((depA, depB) => depA.code.localeCompare(depB.code, 'fr'))
     .map((dep) => ({ label: `${dep.nom} - ${dep.code}`, value: dep.code }))
@@ -213,6 +221,11 @@ function departementsParScope(scopeFiltre: ScopeFiltre): ReadonlyArray<FiltreOpt
 
   if (scopeFiltre.type === 'departemental') {
     const codesSet = new Set(scopeFiltre.codes)
+    return tous.filter((dep) => codesSet.has(dep.value))
+  }
+
+  if (scopeFiltre.type === 'reseau') {
+    const codesSet = new Set(codesDepartementsDuReseau)
     return tous.filter((dep) => codesSet.has(dep.value))
   }
 

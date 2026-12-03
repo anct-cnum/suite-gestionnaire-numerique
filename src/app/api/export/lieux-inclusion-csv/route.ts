@@ -7,6 +7,7 @@ import { PrismaMembreLoader } from '@/gateways/PrismaMembreLoader'
 import { PrismaUtilisateurLoader } from '@/gateways/PrismaUtilisateurLoader'
 import { libelleTypologie } from '@/presenters/shared/typologie'
 import { escapeCSV } from '@/shared/csv'
+import { peutFiltrerDansSonPerimetre } from '@/shared/filtreGeographiquePerimetre'
 import { buildFiltresLieuxInclusion } from '@/shared/filtresLieuxInclusionUtils'
 import { LieuInclusionNumeriqueItem } from '@/use-cases/queries/RecupererLieuxInclusion'
 import { resoudreContexte } from '@/use-cases/queries/ResoudreContexte'
@@ -46,8 +47,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       if (codeRegionDemande !== undefined) {
         return NextResponse.json({ error: 'Accès refusé : vous ne pouvez pas filtrer par région' }, { status: 403 })
       }
-      // L'EPCI est autorisé pour le gestionnaire région (intersecté avec le scope en SQL — décision PO #1279)
-      if (codeEpciDemande !== undefined && utilisateurRole !== 'Gestionnaire région') {
+      // L'EPCI est autorisé aux gestionnaires région et de groupement (intersecté avec le scope en SQL —
+      // décision PO #1279, #2372 RG8)
+      if (codeEpciDemande !== undefined && !peutFiltrerDansSonPerimetre(utilisateurRole, scopeFiltre)) {
         return NextResponse.json({ error: 'Accès refusé : vous ne pouvez pas filtrer par EPCI' }, { status: 403 })
       }
     }

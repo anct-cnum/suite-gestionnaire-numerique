@@ -10,7 +10,10 @@ import { PrismaMembreLoader } from '@/gateways/PrismaMembreLoader'
 import { PrismaPostesConseillerNumeriqueLoader } from '@/gateways/PrismaPostesConseillerNumeriqueLoader'
 import { PrismaUtilisateurLoader } from '@/gateways/PrismaUtilisateurLoader'
 import { postesConseillerNumeriquePresenter } from '@/presenters/postesConseillerNumeriquePresenter'
-import { buildFiltresPostesConseillerNumerique } from '@/shared/filtresPostesConseillerNumeriqueUtils'
+import {
+  buildFiltresPostesConseillerNumerique,
+  filtreGeographiquePostesEffectif,
+} from '@/shared/filtresPostesConseillerNumeriqueUtils'
 import config from '@/use-cases/config.json'
 import { resoudreContexte } from '@/use-cases/queries/ResoudreContexte'
 
@@ -52,17 +55,11 @@ export default async function PostesConseillerNumeriqueController({
 
   const filtres = buildFiltresPostesConseillerNumerique(resolvedSearchParams, config.utilisateursParPage)
 
-  const estAdmin = scopeFiltre.type === 'national'
-  const estGestionnaireRegion = utilisateur.role.nom === 'Gestionnaire région' && scopeFiltre.type === 'departemental'
-  // Le département est validé contre le scope ; l'EPCI est intersecté avec le scope en SQL (décision PO #1279)
-  const filtreDepartementAutorise =
-    (estAdmin && filtres.codeRegion === undefined) ||
-    (estGestionnaireRegion &&
-      filtres.codeDepartement !== undefined &&
-      scopeFiltre.codes.includes(filtres.codeDepartement))
-  const codeDepartementEffectif = filtreDepartementAutorise ? filtres.codeDepartement : undefined
-  const codeEpciEffectif = estAdmin || estGestionnaireRegion ? filtres.codeEpci : undefined
-  const codeRegionEffectif = estAdmin ? filtres.codeRegion : undefined
+  const {
+    codeDepartement: codeDepartementEffectif,
+    codeEpci: codeEpciEffectif,
+    codeRegion: codeRegionEffectif,
+  } = filtreGeographiquePostesEffectif(filtres, scopeFiltre, utilisateur.role.nom as TypologieRole)
 
   const postesLoader = new PrismaPostesConseillerNumeriqueLoader()
   const postesReadModel = await postesLoader.get({

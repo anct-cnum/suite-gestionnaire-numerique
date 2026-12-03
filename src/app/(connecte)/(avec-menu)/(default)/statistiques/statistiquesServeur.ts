@@ -128,5 +128,10 @@ function departementsAutorises(departements: ReadonlyArray<string>, scopeFiltre:
     const codesAutorises = new Set(scopeFiltre.codes)
     return departements.filter((code) => codesAutorises.has(code))
   }
+  // Grand réseau (#2372 RG8) : le filtre département s'ajoute à celui des structures du réseau, toujours
+  // appliqué (structuresEmployeusesDuScope) ; il ne peut donc que restreindre le périmètre.
+  if (scopeFiltre.type === 'reseau') {
+    return departements
+  }
   return []
 }

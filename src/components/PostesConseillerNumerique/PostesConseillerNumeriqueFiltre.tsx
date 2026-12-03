@@ -27,8 +27,11 @@ export default function PostesConseillerNumeriqueFiltre({
 
   const statutSelectId = useId()
   const bonificationToggleId = useId()
+  // Gestionnaire de groupement : territoires de son périmètre, recoupés avec lui côté serveur (#2372 RG8).
   const peutFiltrerGeographiquement =
-    utilisateurRole === 'Administrateur dispositif' || utilisateurRole === 'Gestionnaire région'
+    utilisateurRole === 'Administrateur dispositif' ||
+    utilisateurRole === 'Gestionnaire région' ||
+    utilisateurRole === 'Gestionnaire groupement'
 
   function createCheckboxHandler(
     currentValues: Array<string>,

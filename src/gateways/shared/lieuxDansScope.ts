@@ -12,7 +12,7 @@ export type FiltreLieuxDansScope = Readonly<{ codesInsee: ReadonlyArray<string>;
 // Source unique pour la liste des lieux et les compteurs du tableau de bord (#1488) afin
 // que les volumes affichés soient strictement identiques.
 // Le filtre géographique explicite (UI) prend le pas sur le scope, mais reste intersecté
-// avec le scope departemental (défense en profondeur — décision PO #1279).
+// avec lui (défense en profondeur — décision PO #1279, #2372 RG8).
 export function buildLieuxDansScopeCte(
   scopeFiltre: FiltreLieuxDansScope,
   statut: StatutLieux,
@@ -21,10 +21,7 @@ export function buildLieuxDansScopeCte(
   const filtreStatut = buildFiltreStatut(statut)
 
   if (geographique) {
-    const intersectionScope =
-      scopeFiltre.type === 'departemental'
-        ? Prisma.sql`AND a.departement = ANY(${[...scopeFiltre.codes]})`
-        : Prisma.empty
+    const intersectionScope = intersectionLieuxAvecLeScope(scopeFiltre)
     if (geographique.type === 'epci') {
       return Prisma.sql`lieux_dans_scope AS (
         SELECT l.id
@@ -143,6 +140,24 @@ export function conditionLieuDesStructures(structures: Prisma.Sql): Prisma.Sql {
         WHERE pe.structure_employeuse_id IN (${structures})
       )
   )`
+}
+
+// Intersection du filtre géographique avec le scope : un filtre ne peut jamais élargir le périmètre.
+function intersectionLieuxAvecLeScope(scopeFiltre: FiltreLieuxDansScope): Prisma.Sql {
+  switch (scopeFiltre.type) {
+    case 'communes':
+      return Prisma.sql`AND a.code_insee = ANY(${[...scopeFiltre.codesInsee]})`
+    case 'departemental':
+      return Prisma.sql`AND a.departement = ANY(${[...scopeFiltre.codes]})`
+    case 'national':
+      return Prisma.empty
+    case 'reseau':
+      return Prisma.sql`AND ${conditionLieuDesStructures(structuresDuReseau(scopeFiltre.id))}`
+    case 'structure':
+      return Prisma.sql`AND ${conditionLieuDeLaStructure(scopeFiltre.id)}`
+    case 'structure_et_departements':
+      return Prisma.sql`AND (a.departement = ANY(${[...scopeFiltre.codesCoportes]}) OR ${conditionLieuDeLaStructure(scopeFiltre.id)})`
+  }
 }
 
 // Archivé = date de suppression renseignée (soft delete #1497) ; actif = non supprimé.

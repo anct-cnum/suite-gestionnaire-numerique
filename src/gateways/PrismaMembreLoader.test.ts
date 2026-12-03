@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { PrismaMembreLoader } from './PrismaMembreLoader'
-import { creerUnDepartement, creerUneGouvernance, creerUneRegion, creerUneStructure, creerUnMembre } from './testHelper'
+import {
+  creerUnDepartement,
+  creerUneGouvernance,
+  creerUneRegion,
+  creerUneStructure,
+  creerUnGroupement,
+  creerUnMembre,
+} from './testHelper'
 import prisma from '../../prisma/prismaClient'
 import { epochTime } from '@/shared/testHelper'
 
@@ -9,6 +16,32 @@ describe('prisma membre loader', () => {
   beforeEach(async () => prisma.$queryRaw`START TRANSACTION`)
 
   afterEach(async () => prisma.$queryRaw`ROLLBACK TRANSACTION`)
+
+  describe('départements des structures d’un réseau (#2372 RG8)', () => {
+    it('renvoie les départements distincts des structures rattachées et non détachées', async () => {
+      // GIVEN
+      await creerUnGroupement({ id: 21, nom: 'La Poste', type: 'grand_reseau' })
+      await creerUneStructure({ departementCode: '75', id: 1, nom: 'Paris 1' })
+      await creerUneStructure({ departementCode: '75', id: 2, nom: 'Paris 2' })
+      await creerUneStructure({ departementCode: '33', id: 3, nom: 'Bordeaux' })
+      await creerUneStructure({ departementCode: '69', id: 4, nom: 'Lyon détachée' })
+      await creerUneStructure({ departementCode: '13', id: 5, nom: 'Marseille hors réseau' })
+      await prisma.groupementStructureRecord.createMany({
+        data: [
+          { groupementId: 21, origine: 'import', structureAdministrativeId: 1 },
+          { groupementId: 21, origine: 'import', structureAdministrativeId: 2 },
+          { groupementId: 21, origine: 'manuel', structureAdministrativeId: 3 },
+          { detacheLe: epochTime, groupementId: 21, origine: 'import', structureAdministrativeId: 4 },
+        ],
+      })
+
+      // WHEN
+      const departements = await new PrismaMembreLoader().departementsDesStructuresDuReseau(21)
+
+      // THEN
+      expect(departements).toStrictEqual(['33', '75'])
+    })
+  })
 
   describe('chercher la structure de la préfecture d’un département', () => {
     it('quand le membre préfecture existe alors je récupère sa structure, même s’il est supprimé de la gouvernance', async () => {

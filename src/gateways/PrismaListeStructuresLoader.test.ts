@@ -77,6 +77,28 @@ describe('liste structures loader', () => {
       expect(nomsDesStructures(readModel)).toStrictEqual(['Rattachée'])
     })
 
+    it('en scope réseau, le filtre département ne garde que les structures du réseau de ce département (#2372 RG8)', async () => {
+      // GIVEN
+      await creerUnGroupement({ id: 21, nom: 'La Poste', type: 'grand_reseau' })
+      await creerUneStructure({ departementCode: '75', id: 1, nom: 'Du réseau à Paris' })
+      await creerUneStructure({ departementCode: '69', id: 2, nom: 'Du réseau dans le Rhône' })
+      await creerUneStructure({ departementCode: '75', id: 3, nom: 'Hors réseau à Paris' })
+      await prisma.groupementStructureRecord.createMany({
+        data: [
+          { groupementId: 21, origine: 'import', structureAdministrativeId: 1 },
+          { groupementId: 21, origine: 'import', structureAdministrativeId: 2 },
+        ],
+      })
+
+      // WHEN
+      const readModel = await new PrismaListeStructuresLoader().get(
+        filtres({ geographique: { code: '75', type: 'departement' }, scopeFiltre: { id: 21, type: 'reseau' } })
+      )
+
+      // THEN
+      expect(nomsDesStructures(readModel)).toStrictEqual(['Du réseau à Paris'])
+    })
+
     it('en scope réseau sans groupement, aucune structure n’est visible', async () => {
       // GIVEN
       await creerUneStructure({ departementCode: '69', id: 1, nom: 'Structure Rhône' })
