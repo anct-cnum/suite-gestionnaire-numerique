@@ -29,7 +29,7 @@ export default async function StructuresDoublonsController({ searchParams }: Pro
 
   const utilisateur = await new PrismaUtilisateurLoader().findById(await getSessionUtilisateurId())
   const contexte = await resoudreContexte(utilisateur, new PrismaMembreLoader())
-  // Visibilité ouverte à tous les administrateurs (ANCT) ; la fusion reste réservée aux bêta-testeurs.
+  // Ouvert à tous les administrateurs (ANCT), fusion comprise, comme l'administration des groupements (#2399).
   if (!contexte.aCesRoles('administrateur_dispositif')) {
     forbidden()
   }

@@ -57,11 +57,6 @@ const sectionBetaTesteur: Section = {
       url: () => '/liste-structures-administratives',
     },
     {
-      icon: 'git-merge-line',
-      label: 'Doublons de structures',
-      url: () => '/structures-doublons',
-    },
-    {
       icon: 'map-pin-2-line',
       label: 'Appariements de lieux',
       url: () => '/appariements-lieux',
@@ -214,12 +209,17 @@ function sectionPilotageParContexte(contexte: Contexte, avecMesureImpact: boolea
     })
   }
 
-  // Administration des hubs et grands réseaux (#2399).
+  // Administration des hubs et grands réseaux, et des doublons de structures (#2399).
   if (estAdmin) {
     menus.push({
       icon: 'community-line',
       label: 'Groupements',
       url: () => '/groupements',
+    })
+    menus.push({
+      icon: 'git-merge-line',
+      label: 'Doublons de structures',
+      url: () => '/structures-doublons',
     })
   }
 

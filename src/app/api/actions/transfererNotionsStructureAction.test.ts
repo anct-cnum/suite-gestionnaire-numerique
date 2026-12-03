@@ -8,11 +8,11 @@ import { TransfererNotionsStructure } from '@/use-cases/commands/TransfererNotio
 import { utilisateurReadModelFactory } from '@/use-cases/testHelper'
 
 describe('transférer des notions de structure action', () => {
-  it('transfère les notions et purge le cache quand un administrateur autorisé confirme', async () => {
+  it('transfère les notions et purge le cache quand un administrateur confirme, même non bêta-testeur', async () => {
     // GIVEN
     vi.spyOn(ssoGateway, 'getSessionUtilisateurId').mockResolvedValueOnce(1)
     vi.spyOn(PrismaUtilisateurLoader.prototype, 'findById').mockResolvedValueOnce(
-      utilisateurReadModelFactory({ isBetaTesteur: true })
+      utilisateurReadModelFactory({ isBetaTesteur: false })
     )
     vi.spyOn(TransfererNotionsStructure.prototype, 'handle').mockResolvedValueOnce('OK')
     vi.spyOn(nextCache, 'revalidatePath').mockImplementationOnce(() => undefined)
@@ -49,7 +49,7 @@ describe('transférer des notions de structure action', () => {
     expect(messages).toStrictEqual(['Sélectionnez au moins une notion à transférer'])
   })
 
-  it('refuse l’action à un utilisateur non administrateur autorisé', async () => {
+  it('refuse l’action à un utilisateur qui n’est pas administrateur', async () => {
     // GIVEN
     vi.spyOn(ssoGateway, 'getSessionUtilisateurId').mockResolvedValueOnce(1)
     vi.spyOn(PrismaUtilisateurLoader.prototype, 'findById').mockResolvedValueOnce(
@@ -75,7 +75,7 @@ describe('transférer des notions de structure action', () => {
     })
 
     // THEN
-    expect(messages).toStrictEqual(['Action réservée aux administrateurs autorisés'])
+    expect(messages).toStrictEqual(['Action réservée aux administrateurs'])
   })
 
   it('remonte le message d’échec métier renvoyé par la commande', async () => {
