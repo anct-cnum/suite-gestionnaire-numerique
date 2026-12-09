@@ -40,6 +40,24 @@ describe('feuilles de route du site vitrine', () => {
     expect(screen.queryAllByRole('region', { name: 'Document de la feuille de route' })).toHaveLength(0)
   })
 
+  it('les feuilles de route ne sont pas enveloppées dans une liste : chacune est une zone nommée (RGAA 9.3)', () => {
+    // GIVEN
+    const readModel = feuillesDeRouteReadModelFactory()
+
+    // WHEN
+    render(<FeuilleDeRouteVitrine feuillesDeRouteViewModel={feuillesDeRoutePresenter(readModel)} />)
+
+    // THEN
+    expect(screen.queryByRole('list', { name: 'Feuilles de route' })).not.toBeInTheDocument()
+    for (const nom of ['Feuille de route 1', 'Feuille de route 2']) {
+      expect(screen.getByRole('region', { name: nom })).toBeInTheDocument()
+      const elementsDeListeEnglobants = screen
+        .queryAllByRole('listitem')
+        .filter((element) => within(element).queryByRole('region', { name: nom }) !== null)
+      expect(elementsDeListeEnglobants).toHaveLength(0)
+    }
+  })
+
   it('le lien de téléchargement annonce le format déduit de l’extension et le poids lu dans le stockage', () => {
     // GIVEN
     const [premiere] = feuillesDeRouteReadModelFactory().feuillesDeRoute

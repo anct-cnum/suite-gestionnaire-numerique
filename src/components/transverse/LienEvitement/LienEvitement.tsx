@@ -5,7 +5,7 @@ import { ReactElement } from 'react'
 export default function LienEvitement({ menu = menuUtilisateur }: Props): ReactElement {
   return (
     <div className="fr-skiplinks">
-      <nav aria-label="Accès rapide" className="fr-container">
+      <nav aria-label="Accès rapide" className="fr-container" role="navigation">
         <ul className="fr-skiplinks__list">
           <li>
             <a className="fr-link" href="#content">

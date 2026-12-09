@@ -22,7 +22,7 @@ describe('plan du site de la vitrine', () => {
       'Études et enquêtes',
       'Informations légales',
     ])
-    const filAriane = screen.getByRole('navigation', { name: 'vous êtes ici :' })
+    const filAriane = screen.getByRole('navigation', { name: "Fil d'ariane" })
     expect(within(filAriane).getByText('Plan du site')).toHaveAttribute('aria-current', 'page')
   })
 

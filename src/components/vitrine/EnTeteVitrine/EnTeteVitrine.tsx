@@ -11,7 +11,7 @@ import ExternalLink from '@/components/shared/ExternalLink/ExternalLink'
 export default function EnTeteVitrine(): ReactElement {
   const pathname = usePathname()
   return (
-    <header className="fr-header">
+    <header className="fr-header" role="banner">
       <div className="fr-header__body">
         <div className="fr-container">
           <div className="fr-header__body-row">

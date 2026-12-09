@@ -35,7 +35,7 @@ describe('header des données territoriales', () => {
     renderComponent(<Header titre="Données de l’inclusion numérique" />)
 
     // THEN
-    const filAriane = screen.getByRole('navigation', { name: 'vous êtes ici :' })
+    const filAriane = screen.getByRole('navigation', { name: "Fil d'ariane" })
     const lienDepartement = await within(filAriane).findByRole('link', { name: 'Ille-et-Vilaine · 35' })
     expect(lienDepartement).toHaveAttribute('href', '/donnees-territoriales/gouvernances/departement/35')
     const lienRegion = within(filAriane).getByRole('link', { name: 'Bretagne' })
@@ -53,7 +53,7 @@ describe('header des données territoriales', () => {
     renderComponent(<Header titre="Données de l’inclusion numérique" />)
 
     // THEN
-    const filAriane = screen.getByRole('navigation', { name: 'vous êtes ici :' })
+    const filAriane = screen.getByRole('navigation', { name: "Fil d'ariane" })
     const lienRegion = within(filAriane).getByRole('link', { name: 'Auvergne-Rhône-Alpes' })
     expect(lienRegion).toHaveAttribute('href', '/donnees-territoriales/synthese-et-indicateurs/region/84')
     const departement = within(filAriane).getByText('Rhône · 69')
