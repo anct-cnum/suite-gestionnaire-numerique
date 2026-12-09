@@ -22,6 +22,7 @@ describe('menu latéral des données territoriales', () => {
 
     // THEN
     const menu = screen.getByRole('navigation', { name: 'Rubriques des données territoriales' })
+    expect(menu).toHaveAttribute('role', 'navigation')
     expect(menu).not.toHaveAttribute('aria-labelledby')
     const rubriqueCourante = within(menu).getByRole('link', { current: 'page' })
     expect(rubriqueCourante.textContent).toBe('Gouvernances')

@@ -73,6 +73,25 @@ describe('page vitrine des gouvernances', () => {
     // THEN
     expect(screen.getByRole('heading', { level: 3, name: '1 membre de la gouvernance' })).toBeInTheDocument()
   })
+
+  it('le titre des membres n’est pas enveloppé dans un en-tête <header> (RGAA 9.2)', async () => {
+    // GIVEN
+    vi.spyOn(PrismaGouvernanceTerritorialeLoader.prototype, 'get').mockResolvedValueOnce({
+      membres: [membre('1', 'Préfecture du Rhône')],
+      statistiques: {
+        feuilleDeRoute: { action: 0, total: 0 },
+        membre: { coporteur: 1, total: 1 },
+      },
+      territoire: 'Rhône',
+    })
+
+    // WHEN
+    renderComponent(await pageGouvernances({ params: Promise.resolve({ code: ['69'], niveau: 'departement' }) }))
+
+    // THEN
+    expect(screen.getByRole('heading', { level: 3, name: '1 membre de la gouvernance' })).toBeInTheDocument()
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument()
+  })
 })
 
 function membre(id: string, nom: string): MembreTerritorialReadModel {

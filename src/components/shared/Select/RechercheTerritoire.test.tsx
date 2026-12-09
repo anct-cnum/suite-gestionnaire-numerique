@@ -497,8 +497,58 @@ describe('recherche territoire', () => {
       const pied = screen.getByText(/5 territoires correspondent à/)
       expect(pied.tagName).toBe('P')
     })
+
+    it('au clavier, l’option active est entourée d’un contour contrasté du DSFR, pas seulement d’un fond gris (RGAA 10.7)', async () => {
+      // GIVEN
+      renderComponent(
+        <RechercheTerritoire id="territoire" onValider={vi.fn<OnValider>()} rechercher={rechercherParDefaut} />
+      )
+      await userEvent.type(screen.getByRole('combobox', { name: 'Rechercher un territoire' }), 'saône')
+      await screen.findByRole('option', { name: 'Haute-Saône · 70' })
+
+      // WHEN
+      await userEvent.keyboard('{ArrowDown}')
+
+      // THEN
+      const champ = screen.getByRole('combobox', { name: 'Rechercher un territoire' })
+      const options = screen.getAllByRole('option')
+      const active = options.find((option) => option.id === champ.getAttribute('aria-activedescendant'))
+      expect(active).toHaveStyle({ outline: '2px solid var(--border-active-blue-france)', outlineOffset: '-2px' })
+      const inactive = options.find((option) => option !== active)
+      expect(inactive).not.toHaveStyle({ outline: '2px solid var(--border-active-blue-france)' })
+    })
+
+    it('les options et le territoire choisi passent à la ligne au lieu d’être coupés par « … » (RGAA 10.12)', async () => {
+      // GIVEN
+      renderComponent(
+        <RechercheTerritoire id="territoire" onValider={vi.fn<OnValider>()} rechercher={rechercherParDefaut} />
+      )
+
+      // WHEN
+      await userEvent.type(screen.getByRole('combobox', { name: 'Rechercher un territoire' }), 'saône')
+      const option = await screen.findByRole('option', { name: 'CC Saône-Beaujolais · 69' })
+
+      // THEN
+      expect(option).toHaveStyle(sansTroncature)
+      await userEvent.click(option)
+      const valeur = screen.getByText('CC Saône-Beaujolais · 69')
+      expect(valeur).toHaveStyle(sansTroncature)
+    })
+
+    it('le texte indicatif passe à la ligne au lieu d’être coupé par « … » (RGAA 10.12)', () => {
+      // GIVEN
+      renderComponent(
+        <RechercheTerritoire id="territoire" onValider={vi.fn<OnValider>()} rechercher={rechercherParDefaut} />
+      )
+
+      // THEN
+      const placeholder = screen.getByText('Région, département, intercommunalité, ...')
+      expect(placeholder).toHaveStyle(sansTroncature)
+    })
   })
 })
+
+const sansTroncature = { overflow: 'visible', textOverflow: 'clip', whiteSpace: 'normal' }
 
 type OnSelectionner = (territoire: null | TerritoireViewModel) => void
 

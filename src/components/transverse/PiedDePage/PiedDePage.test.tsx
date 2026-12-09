@@ -6,6 +6,17 @@ import { declarationDuSite, mentionPiedDePage } from '@/shared/declarationAccess
 
 describe('pied de page', () => {
   it.each([
+    { intention: 'la vitrine', vitrine: true },
+    { intention: 'l’application connectée', vitrine: false },
+  ])('sur $intention, porte explicitement le rôle contentinfo (RGAA 12.6)', ({ vitrine }) => {
+    // WHEN
+    render(<PiedDePage vitrine={vitrine} />)
+
+    // THEN
+    expect(screen.getByRole('contentinfo')).toHaveAttribute('role', 'contentinfo')
+  })
+
+  it.each([
     {
       intention: 'sur la vitrine, reprend l’état de la déclaration du site vitrine',
       mention: 'Accessibilité : partiellement conforme',
