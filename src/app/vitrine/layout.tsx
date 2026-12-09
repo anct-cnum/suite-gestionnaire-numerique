@@ -10,7 +10,7 @@ export default function VitrineLayout({ children }: Readonly<PropsWithChildren>)
     <>
       <LienEvitement menu={menuPrincipalVitrine} />
       <EnTeteVitrine />
-      <main className="fr-container--fluid" id="content">
+      <main className="fr-container--fluid" id="content" role="main">
         {children}
       </main>
       <PiedDePage vitrine />

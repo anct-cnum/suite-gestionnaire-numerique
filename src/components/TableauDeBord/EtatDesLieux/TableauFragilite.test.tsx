@@ -197,6 +197,26 @@ describe('tableau de l’indice de fragilité numérique', () => {
     expect(communesAffichees()[0]).toBe('Commune 40')
   })
 
+  it('la pagination est une zone de navigation explicite dont les pages forment une liste ordonnée (RGAA 9.3, 12.6)', () => {
+    // GIVEN
+    afficherLeTableau(
+      Array.from({ length: 45 }, (_, index) => ({
+        codeInsee: `69${String(index).padStart(3, '0')}`,
+        ifn: 5,
+        nom: `Commune ${String(index).padStart(2, '0')}`,
+      }))
+    )
+
+    // THEN
+    const pagination = screen.getByRole('navigation', {
+      name: 'Pagination du tableau : Indice de fragilité numérique par commune',
+    })
+    expect(pagination).toHaveAttribute('role', 'navigation')
+    const liste = within(pagination).getByRole('list')
+    expect(liste.tagName).toBe('OL')
+    expect(liste).toHaveClass('fr-pagination__list')
+  })
+
   it('un tri ramène à la première page', async () => {
     // GIVEN
     afficherLeTableau(

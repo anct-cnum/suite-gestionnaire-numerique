@@ -14,17 +14,17 @@ import { FeuilleDeRouteViewModel, FeuillesDeRouteViewModel } from '@/presenters/
 export default function FeuilleDeRouteVitrine({ feuillesDeRouteViewModel }: Props): ReactElement {
   return (
     <div className="fr-pr-md-10w">
-      <ul aria-label="Feuilles de route" className="fr-p-0">
-        {feuillesDeRouteViewModel.feuillesDeRoute.map((feuilleDeRoute: FeuilleDeRouteViewModel) => (
-          <li key={feuilleDeRoute.uid} style={{ listStyle: 'none' }}>
-            <ResumeFeuilleDeRouteVitrine feuilleDeRoute={feuilleDeRoute}>
-              {feuilleDeRoute.actions.length > 0 && (
-                <ResumeActionVitrine actions={feuilleDeRoute.actions} uidFeuilleDeRoute={feuilleDeRoute.uid} />
-              )}
-            </ResumeFeuilleDeRouteVitrine>
-          </li>
-        ))}
-      </ul>
+      {/* RGAA 9.3 (#2414) : pas de liste autour du contenu de la page ; chaque feuille de route est une région nommée.
+          fr-pb-1v reprend l'espacement de l'ancien <li> pour ne pas changer le rendu. */}
+      {feuillesDeRouteViewModel.feuillesDeRoute.map((feuilleDeRoute: FeuilleDeRouteViewModel) => (
+        <div className="fr-pb-1v" key={feuilleDeRoute.uid}>
+          <ResumeFeuilleDeRouteVitrine feuilleDeRoute={feuilleDeRoute}>
+            {feuilleDeRoute.actions.length > 0 && (
+              <ResumeActionVitrine actions={feuilleDeRoute.actions} uidFeuilleDeRoute={feuilleDeRoute.uid} />
+            )}
+          </ResumeFeuilleDeRouteVitrine>
+        </div>
+      ))}
 
       <SectionSources />
     </div>
