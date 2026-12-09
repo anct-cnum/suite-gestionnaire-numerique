@@ -4,6 +4,7 @@ import { ReactElement } from 'react'
 import Accessibilite from '@/components/Accessibilite/Accessibilite'
 import FilAriane from '@/components/vitrine/FilAriane/FilAriane'
 import { getSession } from '@/gateways/NextAuthAuthentificationGateway'
+import { declarationDuSite } from '@/shared/declarationAccessibilite'
 
 export const metadata: Metadata = {
   description: "Déclaration d'accessibilité de la plateforme Mon inclusion numérique",
@@ -21,7 +22,7 @@ export default async function AccessibiliteController(): Promise<ReactElement> {
           items={[{ href: '/tableau-de-bord', label: 'Tableau de bord' }, { label: "Déclaration d'accessibilité" }]}
         />
       ) : null}
-      <Accessibilite />
+      <Accessibilite declaration={declarationDuSite(false)} />
     </>
   )
 }

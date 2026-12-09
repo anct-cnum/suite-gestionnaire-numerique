@@ -5,10 +5,15 @@ import MentionsLegales from './MentionsLegales'
 import Accessibilite from '../Accessibilite/Accessibilite'
 import ConditionsGeneralesUtilisation from '../ConditionsGeneralesUtilisation/ConditionsGeneralesUtilisation'
 import PolitiqueConfidentialite from '../PolitiqueConfidentialite/PolitiqueConfidentialite'
+import { declarationDuSite } from '@/shared/declarationAccessibilite'
 
 describe('pages légales', () => {
   it.each([
-    { intention: 'la déclaration d’accessibilité', page: <Accessibilite />, titre: "Déclaration d'accessibilité" },
+    {
+      intention: 'la déclaration d’accessibilité',
+      page: <Accessibilite declaration={declarationDuSite(false)} />,
+      titre: "Déclaration d'accessibilité",
+    },
     { intention: 'les mentions légales', page: <MentionsLegales />, titre: 'Mentions légales' },
     {
       intention: 'les conditions générales d’utilisation',
@@ -40,7 +45,7 @@ describe('pages légales', () => {
 
   it('le contact de la déclaration d’accessibilité est une liste', () => {
     // WHEN
-    render(<Accessibilite />)
+    render(<Accessibilite declaration={declarationDuSite(false)} />)
 
     // THEN
     const [liste] = screen

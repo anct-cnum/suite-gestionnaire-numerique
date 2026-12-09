@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react'
 import { ReactElement } from 'react'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 
 import AccessibilitePage from './accessibilite/page'
 import DispositifsPage from './dispositifs/page'
@@ -8,7 +8,7 @@ import LieuxPage from './lieux/page'
 import OutilMinPage from './outils-numeriques/min/page'
 import OutilsNumeriquesPage from './outils-numeriques/page'
 import VitrineHomePage from './page'
-import { renderComponent } from '@/components/testHelper'
+import { renderComponent, simulerResizeObserver } from '@/components/testHelper'
 import ResumeFeuilleDeRouteVitrine from '@/components/vitrine/FeuilleDeRoute/ResumeFeuilleDeRouteVitrine'
 import LieuxInclusionVitrine from '@/components/vitrine/LieuxInclusion/LieuxInclusionVitrine'
 import SectionCartographie from '@/components/vitrine/SyntheseEtIndicateurs/SectionCartographie'
@@ -41,6 +41,11 @@ function LieuxInclusion(): ReactElement {
 }
 
 describe('liens de la vitrine (RGAA 6.1 et 13.2)', () => {
+  beforeEach(() => {
+    // Le tableau de l'échantillon de la déclaration d'accessibilité observe la largeur de son cadre
+    simulerResizeObserver()
+  })
+
   it.each([
     { intention: 'accueil', page: VitrineHomePage },
     { intention: 'lieux', page: LieuxPage },
