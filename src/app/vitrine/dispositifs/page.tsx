@@ -81,7 +81,8 @@ export default function DispositifsPage(): ReactElement {
               }}
             >
               <img
-                alt="Illustration Conseiller numérique"
+                alt=""
+                aria-hidden="true"
                 src="/vitrine/dispositifs/illustration-conseiller.png"
                 style={{ height: 'auto', width: '100%' }}
               />

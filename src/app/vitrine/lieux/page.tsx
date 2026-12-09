@@ -59,7 +59,8 @@ export default function LieuxPage(): ReactElement {
             </div>
             <div className="fr-col-12 fr-col-md-6">
               <img
-                alt="Cartographie des lieux d'inclusion numérique"
+                alt=""
+                aria-hidden="true"
                 src="/vitrine/lieux/illustration-cartographie-avec-main.png"
                 style={{ height: 'auto', width: '100%' }}
               />
@@ -74,7 +75,8 @@ export default function LieuxPage(): ReactElement {
           <div className={`fr-grid-row ${styles.sectionRow}`}>
             <div className={`fr-col-12 fr-col-md-6 ${styles.visualisationImage}`}>
               <img
-                alt="Visualisation des indicateurs territoriaux"
+                alt=""
+                aria-hidden="true"
                 src="/vitrine/lieux/illustration-visualisation.png"
                 style={{ height: 'auto', width: '100%' }}
               />
@@ -234,7 +236,7 @@ export default function LieuxPage(): ReactElement {
                 }}
               >
                 <img
-                  alt="Logo Numi Hub Normandie"
+                  alt="Numi Hub Normandie"
                   src="/vitrine/lieux/logo-hub-normandie.png"
                   style={{ height: 'auto', maxHeight: '5rem', maxWidth: '10.875rem', width: 'auto' }}
                 />
@@ -310,7 +312,7 @@ export default function LieuxPage(): ReactElement {
                 }}
               >
                 <img
-                  alt="Logo Cartographie Nationale"
+                  alt="Cartographie Nationale"
                   src="/vitrine/lieux/logo-cartographie-nationale.png"
                   style={{ height: 'auto', maxHeight: '11.25rem', maxWidth: '17.5rem', width: 'auto' }}
                 />
@@ -478,7 +480,8 @@ export default function LieuxPage(): ReactElement {
           <div className={`fr-grid-row ${styles.sectionRow}`}>
             <div className="fr-col-12 fr-col-md-6">
               <img
-                alt="Cartographie et mise à jour"
+                alt=""
+                aria-hidden="true"
                 src="/vitrine/lieux/illustration-cta.png"
                 style={{ height: 'auto', width: '100%' }}
               />
