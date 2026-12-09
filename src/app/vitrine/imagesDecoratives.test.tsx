@@ -9,7 +9,7 @@ import OutilsNumeriquesPage from './outils-numeriques/page'
 import VitrineHomePage from './page'
 import { renderComponent } from '@/components/testHelper'
 
-describe('images de la vitrine (RGAA 1.2)', () => {
+describe('images de la vitrine (RGAA 1.2 et 1.3)', () => {
   it.each([
     {
       alternativesConservees: [
@@ -19,46 +19,27 @@ describe('images de la vitrine (RGAA 1.2)', () => {
         'Conseillers Numériques',
         'MedNum',
         'Data Inclusion',
-        'Inégalités numériques',
-        "Lieux d'inclusion",
       ],
       intention: 'accueil',
       page: VitrineHomePage,
     },
     {
-      alternativesConservees: [
-        "Cartographie des lieux d'inclusion numérique",
-        'Visualisation des indicateurs territoriaux',
-        'Logo Numi Hub Normandie',
-        'Logo Cartographie Nationale',
-        'Cartographie et mise à jour',
-      ],
+      alternativesConservees: ['Numi Hub Normandie'],
       intention: 'lieux',
       page: LieuxPage,
     },
     {
-      alternativesConservees: ['Illustration Conseiller numérique'],
+      alternativesConservees: [],
       intention: 'dispositifs',
       page: DispositifsPage,
     },
     {
-      alternativesConservees: [
-        "Capture d'écran de Mon Inclusion Numérique",
-        "Capture d'écran des visualisations de données",
-        "Capture d'écran du pilotage de la feuille de route",
-        "Capture d'écran du suivi des dispositifs",
-      ],
+      alternativesConservees: [],
       intention: 'outil Mon Inclusion Numérique',
       page: OutilMinPage,
     },
     {
-      alternativesConservees: [
-        "Capture d'écran de Mon inclusion Numérique",
-        "Capture d'écran de La Coop de la Médiation",
-        "Capture d'écran des bases du numérique d'intérêt général",
-        "Capture d'écran de la cartographie des lieux d'inclusion",
-        "Capture d'écran d'Aidants Connect",
-      ],
+      alternativesConservees: [],
       intention: 'outils numériques',
       page: OutilsNumeriquesPage,
     },
@@ -69,7 +50,7 @@ describe('images de la vitrine (RGAA 1.2)', () => {
       renderComponent(<Page />)
 
       // THEN
-      const alternatives = screen.getAllByRole('img').map((image) => image.getAttribute('alt'))
+      const alternatives = screen.queryAllByRole('img').map((image) => image.getAttribute('alt'))
       expect(alternatives).toStrictEqual(alternativesConservees)
       screen.getAllByRole('presentation', { hidden: true }).forEach((image) => {
         expect(image.getAttribute('alt')).toBe('')
