@@ -1,7 +1,8 @@
 'use client'
 
 import { numberToPercentage, numberToString } from '../utils'
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip, TooltipProps } from 'recharts'
+import styles from './Graphique.module.css'
+import { Cell, Pie, PieChart, Tooltip, TooltipProps } from 'recharts'
 
 type PieData = { label: string; count: number; proportion: number }
 
@@ -53,8 +54,10 @@ export const AccompagnementPieChart = ({
     // et hors tabulation. fr-min-width-0 : le conteneur se rétrécit dans une ligne flexible comme l'anneau seul
     // le faisait, la légende voisine ne se décale pas (export imprimable inchangé)
     <div aria-hidden className="fr-min-width-0" style={{ width: size }}>
-      <ResponsiveContainer width={size} height={half ? size / 2 + 10 : size} className={className}>
-        <PieChart accessibilityLayer={false}>
+      {/* #2418 (RGAA 10.1) : la taille passe par le style de ce bloc et le graphique la suit (responsive), au lieu de
+          ResponsiveContainer qui posait des attributs width et height sur une <div> */}
+      <div className={className} style={{ height: half ? size / 2 + 10 : size, width: size }}>
+        <PieChart accessibilityLayer={false} className={styles.graphique} responsive>
           <Pie
             rootTabIndex={-1}
             strokeWidth={0}
@@ -77,7 +80,7 @@ export const AccompagnementPieChart = ({
           </Pie>
           {!isEmpty && <Tooltip content={<CustomTooltip />} />}
         </PieChart>
-      </ResponsiveContainer>
+      </div>
     </div>
   )
 }

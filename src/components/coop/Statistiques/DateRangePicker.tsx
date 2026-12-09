@@ -183,9 +183,12 @@ function CalendrierMois({
     anneesOptions.push(ay)
   }
 
+  // MIN (#2418, RGAA 10.12) : la grille des calendriers place chaque en-tête et chaque mois (voir le module CSS)
+  const estLeDepart = departOuFin === 'départ'
+
   return (
-    <div className="fr-flex fr-direction-column fr-flex-gap-1v">
-      <div className="fr-flex fr-justify-content-center">
+    <div className={styles.calendrier}>
+      <div className={estLeDepart ? styles.enteteDepart : styles.enteteFin}>
         <div className="fr-flex fr-flex-gap-1v fr-align-items-center">
           <select
             aria-label={`Choisir le mois de ${departOuFin} de la période`}
@@ -228,7 +231,7 @@ function CalendrierMois({
       <table
         aria-label={`${MOIS_FR[mois]} ${annee}`}
         aria-multiselectable="true"
-        className="rdp-month_grid"
+        className={`rdp-month_grid ${estLeDepart ? styles.grilleDepart : styles.grilleFin}`}
         role="grid"
       >
         <thead>
@@ -403,12 +406,13 @@ export default function DateRangePicker({
 
   return (
     <div className={`${styles.root} fr-position-relative`} ref={rootRef} data-mode="range" data-multiple-months="true">
-      <div className="fr-flex fr-flex-gap-6v">
-        <div
-          className="fr-flex fr-justify-content-space-between fr-width-full fr-position-absolute fr-text-label--blue-france"
-          style={{ pointerEvents: 'none' }}
-        >
-          <div style={{ pointerEvents: 'auto' }}>
+      {/* MIN (#2418, RGAA 10.12) : flèches et calendriers dans une grille, au lieu de flèches superposées aux listes
+          de mois et d'année : avec l'espacement du texte redéfini, les listes ne passent plus sous les flèches. En
+          mobile, les flèches ont leur ligne et les deux mois s'empilent : le panneau ne déborde plus. L'ordre du DOM,
+          donc de tabulation, ne change pas */}
+      <div className={styles.calendriers}>
+        <div className={`${styles.navigation} fr-text-label--blue-france`}>
+          <div className={styles.navigationPrecedente}>
             <button
               aria-label="Aller au début de la sélection"
               disabled={debut === null}
@@ -428,7 +432,7 @@ export default function DateRangePicker({
               <span aria-hidden className="ri-arrow-left-s-line ri-lg" />
             </button>
           </div>
-          <div style={{ pointerEvents: 'auto' }}>
+          <div className={styles.navigationSuivante}>
             <button
               aria-label="Mois suivant"
               disabled={!peutAvancer}
@@ -495,7 +499,7 @@ export default function DateRangePicker({
           onValider()
         }}
       >
-        <hr className="fr-separator-1px fr-my-6v fr-mx-n8v" />
+        <hr className="fr-separator-1px fr-my-6v fr-mx-n4v fr-mx-md-n8v" />
         <div className="fr-flex fr-flex-gap-4v fr-align-items-center fr-justify-content-end">
           <button
             aria-label="Effacer la période sélectionnée"

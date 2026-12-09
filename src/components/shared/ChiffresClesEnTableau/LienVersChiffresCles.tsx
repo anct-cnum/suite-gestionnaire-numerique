@@ -2,13 +2,15 @@
 
 import { createContext, ReactElement, ReactNode, useContext } from 'react'
 
+import styles from './LienVersChiffresCles.module.css'
+
 // Lien ancre placé juste après le <canvas> d'un graphique, vers son tableau de données dans les « Chiffres clés en
 // tableau » (RGAA 1.1, Arya Access 16/11/2026) : il ouvre l'accordéon et l'onglet du graphique par l'API du DSFR,
-// puis place le focus sur le tableau. Sans JS du DSFR, l'ancre reste un lien vers le panneau.
+// puis place le focus sur le bloc du tableau. Sans JS du DSFR, l'ancre reste un lien vers le panneau.
 export function LienVersChiffresCles({ children, cible }: Props): ReactElement {
   return (
     <a
-      className="fr-link fr-link--sm"
+      className={`fr-link fr-link--sm ${styles.lien}`}
       href={`#${idDeLaCible(cible)}`}
       onClick={(event) => {
         if (afficherLaCible(cible)) {
@@ -81,7 +83,10 @@ function afficherLaCible(cible: CibleChiffresCles): boolean {
     window.dsfr(panneau).tabPanel.disclose()
   }
   const conteneur = panneau ?? contenu
-  focaliserDesQueVisible(conteneur.querySelector<HTMLElement>('table') ?? conteneur, NOMBRE_MAX_D_IMAGES)
+  // #2418 (RGAA 10.7) : le focus va sur le bloc .fr-table (légende et tableau), pas sur le <table> : le conteneur
+  // défilant du DSFR (.fr-table__container) rognait le contour de focus du <table> sur trois côtés. Le bloc, lui, est
+  // dans la marge intérieure du panneau : son contour de focus DSFR reste visible tout autour.
+  focaliserDesQueVisible(conteneur.querySelector<HTMLElement>('.fr-table') ?? conteneur, NOMBRE_MAX_D_IMAGES)
   return true
 }
 

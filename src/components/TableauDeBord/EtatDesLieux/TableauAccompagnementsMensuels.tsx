@@ -1,5 +1,6 @@
 import { ReactElement } from 'react'
 
+import LegendeDeTableau from '@/components/shared/LegendeDeTableau/LegendeDeTableau'
 import { MoisAccompagnementsViewModel } from '@/presenters/tableauDeBord/accompagnementsMensuelsPresenter'
 
 export default function TableauAccompagnementsMensuels({ mois }: Props): ReactElement {
@@ -9,7 +10,7 @@ export default function TableauAccompagnementsMensuels({ mois }: Props): ReactEl
         <div className="fr-table__container">
           <div className="fr-table__content">
             <table>
-              <caption>Accompagnements des 6 derniers mois</caption>
+              <LegendeDeTableau>Accompagnements des 6 derniers mois</LegendeDeTableau>
               <thead>
                 <tr>
                   <th scope="col">Mois</th>

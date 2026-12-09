@@ -1,10 +1,22 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import DonneesEnTableau from './DonneesEnTableau'
 
 describe('données d’un graphique sous forme de tableau', () => {
+  beforeEach(() => {
+    // La légende du tableau observe sa taille (#2418) : jsdom n'a pas de ResizeObserver
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        disconnect = vi.fn<() => void>()
+        observe = vi.fn<() => void>()
+        unobserve = vi.fn<() => void>()
+      }
+    )
+  })
+
   it('sont repliées par défaut derrière un bouton d’accordéon DSFR explicite (RGAA 1.6)', () => {
     // WHEN
     afficherLeTableau()

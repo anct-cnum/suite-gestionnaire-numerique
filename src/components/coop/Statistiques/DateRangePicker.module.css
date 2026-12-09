@@ -114,6 +114,9 @@
   border: none;
   color: var(--text-default-grey);
   cursor: pointer;
+  /* MIN (#2418, RGAA 10.12) : la largeur suit le texte affiché, espacement des lettres compris (Firefox ne le compte
+     pas dans la largeur par défaut d'une liste et coupait « décembre ») */
+  field-sizing: content;
   font-size: 0.875rem;
   font-weight: 700;
   padding: 0.25rem 0.5rem;
@@ -127,4 +130,94 @@
 /* Nav : espace en haut pour les boutons de navigation */
 .header {
   min-height: 2rem;
+}
+
+/* MIN (#2418, RGAA 10.12) : flèches, en-têtes (listes de mois et d'année) et mois dans une seule grille. Les blocs
+   intermédiaires (flèches, mois) s'effacent (display: contents) : leurs enfants deviennent les cases de la grille,
+   sans changer l'ordre du DOM. Aucune case ne se superpose à une autre, quel que soit l'espacement du texte.
+   Mobile : flèches sur leur ligne, puis le mois de départ, puis le mois de fin. */
+.calendriers {
+  align-items: center;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  row-gap: 0.25rem;
+}
+
+.navigation,
+.calendrier {
+  display: contents;
+}
+
+.navigationPrecedente {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.navigationSuivante {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.enteteDepart,
+.enteteFin {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: center;
+}
+
+.enteteDepart {
+  grid-row: 2;
+}
+
+/* Les mois n'ont pas tous le même nombre de semaines : chacun s'aligne en haut de sa ligne */
+.grilleDepart,
+.grilleFin {
+  align-self: start;
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+
+.grilleDepart {
+  grid-row: 3;
+}
+
+.enteteFin {
+  grid-row: 4;
+  margin-top: 1.5rem;
+}
+
+.grilleFin {
+  grid-row: 5;
+}
+
+/* Desktop (point de rupture md du DSFR) : les deux mois côte à côte, chaque en-tête entre ses flèches, comme avant */
+@media (min-width: 48em) {
+  .calendriers {
+    grid-template-columns: auto 1fr 1.5rem 1fr auto;
+  }
+
+  .navigationSuivante {
+    grid-column: 5;
+  }
+
+  .enteteDepart {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .grilleDepart {
+    grid-column: 1 / 3;
+    grid-row: 2;
+  }
+
+  .enteteFin {
+    grid-column: 4;
+    grid-row: 1;
+    margin-top: 0;
+  }
+
+  .grilleFin {
+    grid-column: 4 / 6;
+    grid-row: 2;
+  }
 }

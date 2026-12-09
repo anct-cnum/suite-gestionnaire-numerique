@@ -37,4 +37,40 @@ describe('anneau des statistiques', () => {
     expect(screen.queryByRole('application', { hidden: true })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Après l’anneau' })).toHaveFocus()
   })
+
+  it('aucun bloc autour de l’anneau ne porte d’attribut width ou height, sa taille passe par le style (RGAA 10.1.2, #2418)', () => {
+    // GIVEN
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        disconnect = vi.fn<() => void>()
+        observe = vi.fn<() => void>()
+        unobserve = vi.fn<() => void>()
+      }
+    )
+
+    // WHEN
+    const { container } = render(
+      <AccompagnementPieChart
+        colors={['red', 'blue']}
+        data={[
+          { count: 10, label: 'Individuel', proportion: 50 },
+          { count: 10, label: 'Collectif', proportion: 50 },
+        ]}
+        half
+        isAnimationActive={false}
+        size={225}
+      />
+    )
+
+    // THEN
+    const horsSvg = Array.from(container.querySelectorAll('[width], [height]')).filter(
+      (element) => element.closest('svg') === null
+    )
+    expect(horsSvg).toStrictEqual([])
+    expect(container.querySelector('.recharts-wrapper')?.parentElement).toHaveStyle({
+      height: '122.5px',
+      width: '225px',
+    })
+  })
 })

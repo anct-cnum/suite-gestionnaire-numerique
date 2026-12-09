@@ -1,0 +1,7 @@
+/* MIN (#2418, RGAA 10.1) : la taille d'un graphique vient de son conteneur, par CSS. Avec ResponsiveContainer,
+   Recharts posait des attributs width et height sur sa <div class="recharts-wrapper"> (seuls <svg>, <canvas>,
+   <img>, <object> et <embed> peuvent en porter, test 10.1.2) */
+.graphique {
+  height: 100%;
+  width: 100%;
+}

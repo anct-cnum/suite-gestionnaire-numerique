@@ -7,6 +7,10 @@ declare global {
       modal: {
         conceal(): void
       }
+      // Présent quand l'élément est la légende (caption) d'un tableau DSFR
+      tableCaption?: {
+        resize(): void
+      }
       tabPanel: {
         disclose(): void
       }

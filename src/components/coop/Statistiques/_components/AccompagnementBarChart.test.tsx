@@ -59,7 +59,31 @@ describe('histogramme des accompagnements', () => {
     const finDeLaDerniere = Number(derniere?.getAttribute('x')) + largeurDuTexte('12/26', largeurDUnCaractereA200) / 2
     expect(finDeLaDerniere).toBeLessThanOrEqual(1000)
   })
+
+  it('seul le <svg> du graphique porte des attributs width et height, la taille vient du CSS (RGAA 10.1.2, #2418)', async () => {
+    // GIVEN
+    const douzeMois = Array.from({ length: 12 }, (_, index) => ({
+      count: 100 + index,
+      label: `${String(index + 1).padStart(2, '0')}/26`,
+    }))
+
+    // WHEN
+    const dates = await afficherLHistogramme(douzeMois, 1000)
+
+    // THEN
+    const graphique = dates[0].closest('.recharts-wrapper')
+    expect(graphique?.querySelector('svg.recharts-surface')).toHaveAttribute('width', '1000')
+    expect(elementsAvecDesAttributsDeTailleHorsSvg(graphique?.parentElement)).toStrictEqual([])
+  })
 })
+
+// Test 10.1.2 du RGAA : width et height ne sont admis que sur <img>, <object>, <embed>, <canvas> et <svg> (et les
+// éléments graphiques à l'intérieur d'un <svg>)
+function elementsAvecDesAttributsDeTailleHorsSvg(racine: Element | null | undefined): ReadonlyArray<string> {
+  return Array.from(racine?.querySelectorAll('[width], [height]') ?? [])
+    .filter((element) => element.closest('svg') === null)
+    .map((element) => element.outerHTML.slice(0, 80))
+}
 
 const LARGEUR_D_UN_CARACTERE = 7
 
