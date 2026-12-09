@@ -65,3 +65,25 @@
 .ligneDeChargement:nth-child(3) .squelette {
   width: 15rem;
 }
+
+/* Le champ est positionné (bouton Effacer) et recouvrait le côté gauche du contour de focus du bouton
+   Rechercher : le bouton passe au-dessus quand il a le focus (RGAA 10.7) */
+.boutonRechercher:focus {
+  position: relative;
+}
+
+/* Sous le point de rupture sm du DSFR, le bouton Rechercher passe sous le champ : le champ garde toute la
+   largeur et le territoire choisi reste lisible en entier (RGAA 10.11, 10.12) */
+@media (width < 36rem) {
+  .champEtBouton {
+    flex-wrap: wrap;
+  }
+
+  .champEtBouton > .champ {
+    flex-basis: 100%;
+  }
+
+  .boutonRechercher {
+    margin-top: 0.5rem;
+  }
+}
