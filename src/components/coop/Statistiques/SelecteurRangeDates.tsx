@@ -136,7 +136,8 @@ export default function SelecteurRangeDates({ dateFin, dateDebut }: Props): Reac
           <div
             aria-label="Choisir une période"
             aria-modal="true"
-            className={styles.popover}
+            // MIN (#2418, RGAA 10.12) : marge intérieure réduite en mobile pour qu'un mois tienne à 320 px
+            className={`${styles.popover} fr-p-4v fr-p-md-8v`}
             onKeyDown={garderLeFocusDansLaFenetre}
             role="dialog"
             style={popoverStyle}

@@ -1,10 +1,22 @@
 import { render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { StatistiquesActivites } from './StatistiquesActivites'
 import { ActivitesStats } from '../types'
 
 describe('statistiques sur les accompagnements', () => {
+  beforeEach(() => {
+    // Les anneaux suivent la taille de leur bloc (#2418) : jsdom n'a pas de ResizeObserver
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        disconnect = vi.fn<() => void>()
+        observe = vi.fn<() => void>()
+        unobserve = vi.fn<() => void>()
+      }
+    )
+  })
+
   it('les thématiques sont un jeu d’onglets DSFR, chaque onglet pilotant son panneau (RGAA 7.1)', () => {
     // WHEN
     afficherLesActivites({ tags: [] })

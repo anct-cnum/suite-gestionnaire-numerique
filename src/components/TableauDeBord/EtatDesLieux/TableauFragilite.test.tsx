@@ -1,11 +1,23 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import TableauFragilite from './TableauFragilite'
 import { indiceFragilitePresenter, lignesTableauFragilite } from '@/presenters/tableauDeBord/indicesPresenter'
 
 describe('tableau de l’indice de fragilité numérique', () => {
+  beforeEach(() => {
+    // La légende du tableau observe sa taille (#2418) : jsdom n'a pas de ResizeObserver
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        disconnect = vi.fn<() => void>()
+        observe = vi.fn<() => void>()
+        unobserve = vi.fn<() => void>()
+      }
+    )
+  })
+
   it('affiche la synthèse par classe, un titre visible et une ligne par territoire, territoire en en-tête de ligne', () => {
     // WHEN
     afficherLeTableau([

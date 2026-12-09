@@ -1,13 +1,25 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { ComponentProps, ReactElement } from 'react'
 import { Bar as ReactBar } from 'react-chartjs-2'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import EtatDesLieux from './EtatDesLieux'
 import { LienVersDonneesDeLaCarte } from '@/components/shared/ChiffresClesEnTableau/LienVersChiffresCles'
 import { AccompagnementsRealisesResult } from '@/use-cases/queries/fetchAccompagnementsRealises'
 
 describe('état des lieux de l’inclusion numérique', () => {
+  beforeEach(() => {
+    // La légende des tableaux observe sa taille (#2418) : jsdom n'a pas de ResizeObserver
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        disconnect = vi.fn<() => void>()
+        observe = vi.fn<() => void>()
+        unobserve = vi.fn<() => void>()
+      }
+    )
+  })
+
   afterEach(() => {
     vi.unstubAllGlobals()
   })
@@ -203,7 +215,7 @@ describe('état des lieux de l’inclusion numérique', () => {
     expect(cibleDuLien(lien)).toBeInTheDocument()
   })
 
-  it('activer le lien de la carte ouvre l’accordéon et l’onglet de l’indice par le DSFR, puis place le focus sur le tableau', async () => {
+  it('activer le lien de la carte ouvre l’accordéon et l’onglet de l’indice par le DSFR, puis place le focus sur le bloc DSFR du tableau, dont le contour n’est pas rogné par le défilement (RGAA 10.7)', async () => {
     // GIVEN
     vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(new Promise(() => {}))
     const disclose = vi.fn<(element: HTMLElement | null) => void>()
@@ -221,14 +233,18 @@ describe('état des lieux de l’inclusion numérique', () => {
     }))
     afficherLEtatDesLieux(
       { accompagnementsTerritoire: 'France' },
-      <table>
-        <caption>Indice par commune</caption>
-        <thead>
-          <tr>
-            <th scope="col">Commune</th>
-          </tr>
-        </thead>
-      </table>,
+      <div className="fr-table" data-testid="bloc-du-tableau">
+        <div className="fr-table__container">
+          <table>
+            <caption>Indice par commune</caption>
+            <thead>
+              <tr>
+                <th scope="col">Commune</th>
+              </tr>
+            </thead>
+          </table>
+        </div>
+      </div>,
       <LienVersDonneesDeLaCarte />
     )
 
@@ -241,8 +257,11 @@ describe('état des lieux de l’inclusion numérique', () => {
       'chiffres-cles-etat-des-lieux-panneau-0',
     ])
     await waitFor(() => {
-      expect(screen.getByRole('table', { name: 'Indice par commune' })).toHaveFocus()
+      expect(screen.getByTestId('bloc-du-tableau')).toHaveFocus()
     })
+    expect(screen.getByTestId('bloc-du-tableau')).toContainElement(
+      screen.getByRole('table', { name: 'Indice par commune' })
+    )
   })
 })
 

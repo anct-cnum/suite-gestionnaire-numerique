@@ -3,6 +3,8 @@
 import { Accordion } from '@codegouvfr/react-dsfr/Accordion'
 import { ReactElement } from 'react'
 
+import LegendeDeTableau from '@/components/shared/LegendeDeTableau/LegendeDeTableau'
+
 // Alternative textuelle d'un graphique (RGAA 1.6) : ses données dans un tableau DSFR,
 // dans un accordéon fermé par défaut placé sous le graphique, lui-même masqué aux aides techniques.
 // La première colonne porte l'en-tête de chaque ligne ; les suivantes, des nombres alignés à droite.
@@ -14,7 +16,7 @@ export default function DonneesEnTableau({ caption, className, enTetes, lignes, 
           <div className="fr-table__container">
             <div className="fr-table__content">
               <table>
-                <caption>{caption}</caption>
+                <LegendeDeTableau>{caption}</LegendeDeTableau>
                 <thead>
                   <tr>
                     {enTetes.map((enTete, index) => (

@@ -1,0 +1,5 @@
+/* #2418 (RGAA 10.7) : lien positionné, donc peint après la carte qui le précède (elle-même positionnée). Sans cela,
+   Firefox peignait la carte par-dessus le haut du contour de focus du lien, qui n'était plus visible tout autour */
+.lien {
+  position: relative;
+}

@@ -3,6 +3,7 @@
 import { ReactElement, useState } from 'react'
 
 import { PastilleFragilite } from '@/components/shared/Carte/Legend'
+import LegendeDeTableau from '@/components/shared/LegendeDeTableau/LegendeDeTableau'
 import { nombreDePage, pages } from '@/presenters/paginationPresenter'
 import {
   CLASSE_DONNEE_NON_DISPONIBLE,
@@ -79,7 +80,7 @@ export default function TableauFragilite({ lignes, nomColonneTerritoire, titre }
           <div className="fr-table__container">
             <div className="fr-table__content">
               <table>
-                <caption>{titre}</caption>
+                <LegendeDeTableau>{titre}</LegendeDeTableau>
                 <thead>
                   <tr>
                     {enTeteTriable(

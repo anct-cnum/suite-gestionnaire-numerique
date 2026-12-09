@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import TableauIndicesFragilite from './TableauIndicesFragilite'
 import {
@@ -8,6 +8,18 @@ import {
 } from '@/presenters/tableauDeBord/indicesPresenter'
 
 describe('tableau des indices de fragilité d’un territoire', () => {
+  beforeEach(() => {
+    // La légende du tableau observe sa taille (#2418) : jsdom n'a pas de ResizeObserver
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        disconnect = vi.fn<() => void>()
+        observe = vi.fn<() => void>()
+        unobserve = vi.fn<() => void>()
+      }
+    )
+  })
+
   it('titre le tableau des communes avec leur nombre', () => {
     // WHEN
     render(

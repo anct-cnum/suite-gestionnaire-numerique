@@ -21,7 +21,6 @@
   border-radius: 0.5rem;
   box-shadow: var(--raised-shadow);
   overflow: auto;
-  padding: 2rem;
   position: fixed;
   width: max-content;
   z-index: 1000;
