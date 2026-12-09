@@ -4,6 +4,17 @@ import { describe, expect, it } from 'vitest'
 import PiedDePage from './PiedDePage'
 
 describe('pied de page', () => {
+  it.each([
+    { intention: 'la vitrine', vitrine: true },
+    { intention: 'l’application connectée', vitrine: false },
+  ])('sur $intention, porte explicitement le rôle contentinfo (RGAA 12.6)', ({ vitrine }) => {
+    // WHEN
+    render(<PiedDePage vitrine={vitrine} />)
+
+    // THEN
+    expect(screen.getByRole('contentinfo')).toHaveAttribute('role', 'contentinfo')
+  })
+
   it('sur la vitrine, propose en premier un lien vers le plan du site (RGAA 12.1)', () => {
     // WHEN
     render(<PiedDePage vitrine />)

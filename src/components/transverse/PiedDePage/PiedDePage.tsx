@@ -9,7 +9,7 @@ export default function PiedDePage({ vitrine = false }: Props): ReactElement {
     : { href: '/tableau-de-bord', title: 'Accueil' }
 
   return (
-    <footer className="fr-footer" id="footer">
+    <footer className="fr-footer" id="footer" role="contentinfo">
       <div className="fr-container">
         <div className="fr-footer__body">
           <div className="fr-footer__brand fr-enlarge-link">

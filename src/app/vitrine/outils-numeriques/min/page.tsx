@@ -75,7 +75,8 @@ export default function MonInclusionNumeriquePage(): ReactElement {
           }}
         >
           <img
-            alt="Capture d'écran de Mon Inclusion Numérique"
+            alt=""
+            aria-hidden="true"
             src="/vitrine/outils/min/min.png"
             style={{
               border: 'none',
@@ -243,7 +244,6 @@ export default function MonInclusionNumeriquePage(): ReactElement {
       <ToolCard
         description="Une visualisation simple de données sur l'inclusion numérique à l'échelle départementale ou régionale"
         icon="/vitrine/outils/min/logo-evaluer.svg"
-        imageAlt="Capture d'écran des visualisations de données"
         imageBackground="#FFFFFF"
         imageSrc="/vitrine/outils/min/visuel-data.png"
         title="Comprendre par la donnée"
@@ -253,7 +253,6 @@ export default function MonInclusionNumeriquePage(): ReactElement {
       <ToolCard
         description="Des fonctionnalités pour consulter, participer, porter des actions d'inclusion numérique"
         icon="/vitrine/outils/min/logo-former-acteurs.svg"
-        imageAlt="Capture d'écran du pilotage de la feuille de route"
         imageBackground="#FFFFFF"
         imageSrc="/vitrine/outils/min/visuel-fdr.png"
         reverse
@@ -265,7 +264,6 @@ export default function MonInclusionNumeriquePage(): ReactElement {
         buttonText="Accéder à Mon Inclusion Numérique"
         description="Un outil unique pour piloter l’ensemble des dispositifs d’inclusion d’inclusion numérique (Aidants Connect, Conseiller numérique, etc.)"
         icon="/vitrine/outils/min/logo-identifier.svg"
-        imageAlt="Capture d'écran du suivi des dispositifs"
         imageBackground="#FFFFFF"
         imageSrc="/vitrine/outils/min/visuel-dispositifs.png"
         link="https://mon.inclusion-numerique.anct.gouv.fr/"

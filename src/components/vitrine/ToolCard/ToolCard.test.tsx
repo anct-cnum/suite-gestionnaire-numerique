@@ -5,26 +5,28 @@ import ToolCard from './ToolCard'
 import { renderComponent } from '../../testHelper'
 
 describe('carte d’un outil', () => {
-  it('l’icône qui accompagne le titre est décorative, seule la capture d’écran garde son alternative', () => {
+  it('l’icône et la capture d’écran illustrent le texte de la carte : elles sont décoratives', () => {
     // WHEN
     renderComponent(
       <ToolCard
         description="Description de l’outil"
         icon="/vitrine/outils/icon-coop.png"
-        imageAlt="Capture d'écran de La Coop de la Médiation"
         imageSrc="/vitrine/outils/visuel-coop.png"
         title="La Coop de la médiation numérique"
       />
     )
 
     // THEN
-    const images = screen.getAllByRole('img')
-    expect(images).toHaveLength(1)
-    expect(images[0].getAttribute('alt')).toBe("Capture d'écran de La Coop de la Médiation")
-    const icone = screen.getByRole('presentation', { hidden: true })
-    expect(icone.getAttribute('src')).toBe('/vitrine/outils/icon-coop.png')
-    expect(icone.getAttribute('alt')).toBe('')
-    expect(icone.getAttribute('aria-hidden')).toBe('true')
+    expect(screen.queryAllByRole('img')).toHaveLength(0)
+    const images = screen.getAllByRole('presentation', { hidden: true })
+    expect(images.map((image) => image.getAttribute('src'))).toStrictEqual([
+      '/vitrine/outils/icon-coop.png',
+      '/vitrine/outils/visuel-coop.png',
+    ])
+    images.forEach((image) => {
+      expect(image.getAttribute('alt')).toBe('')
+      expect(image.getAttribute('aria-hidden')).toBe('true')
+    })
   })
 
   it('un lien interne s’ouvre dans le même onglet', () => {
@@ -33,7 +35,6 @@ describe('carte d’un outil', () => {
       <ToolCard
         buttonText="Découvrir Mon Inclusion Numérique"
         description="Description de l’outil"
-        imageAlt="Capture d'écran"
         imageSrc="/vitrine/outils/visuel-min.png"
         link="/outils-numeriques/min"
         title="Mon inclusion Numérique"
@@ -53,7 +54,6 @@ describe('carte d’un outil', () => {
       <ToolCard
         buttonText="Découvrir Aidants Connect"
         description="Description de l’outil"
-        imageAlt="Capture d'écran"
         imageSrc="/vitrine/outils/visuel-aidants-connect.png"
         link="https://aidantsconnect.beta.gouv.fr/"
         title="Aidants Connect"

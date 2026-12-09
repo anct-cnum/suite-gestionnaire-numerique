@@ -61,6 +61,7 @@ export default function Navigation(): ReactElement {
     <nav
       aria-label="Rubriques des données territoriales"
       className={`fr-sidemenu ${styles.navigationFixed}`}
+      role="navigation"
       style={{ top: topPosition }}
     >
       <div className="fr-sidemenu__inner">

@@ -115,8 +115,12 @@ export default function TableauFragilite({ lignes, nomColonneTerritoire, titre }
         </div>
       </div>
       {nombreDePages > 1 ? (
-        <nav aria-label={`Pagination du tableau : ${titre}`} className="fr-pagination fr-mt-2w fr-px-2w fr-px-md-0">
-          <ul className="fr-pagination__list">
+        <nav
+          aria-label={`Pagination du tableau : ${titre}`}
+          className="fr-pagination fr-mt-2w fr-px-2w fr-px-md-0"
+          role="navigation"
+        >
+          <ol className="fr-pagination__list">
             {lienDePagination(1, 'Première page', 'fr-pagination__link--first', page === 1)}
             {lienDePagination(
               page - 1,
@@ -146,7 +150,7 @@ export default function TableauFragilite({ lignes, nomColonneTerritoire, titre }
               page === nombreDePages
             )}
             {lienDePagination(nombreDePages, 'Dernière page', 'fr-pagination__link--last', page === nombreDePages)}
-          </ul>
+          </ol>
         </nav>
       ) : null}
     </>

@@ -12,7 +12,6 @@ export default function ToolCard({
   buttonText,
   description,
   icon,
-  imageAlt,
   imageBackground,
   imageSrc,
   link,
@@ -63,7 +62,8 @@ export default function ToolCard({
             }}
           >
             <img
-              alt={imageAlt}
+              alt=""
+              aria-hidden="true"
               src={imageSrc}
               style={{
                 border: 'none',
@@ -96,7 +96,6 @@ type ToolCardProps = (
     badgeIcon?: boolean
     description: string
     icon?: string
-    imageAlt: string
     imageBackground?: string
     imageSrc: string
     reverse?: boolean

@@ -50,7 +50,8 @@ export default function VitrineHomePage(): ReactElement {
           <div className="fr-grid-row fr-mb-0w" style={{ alignItems: 'center', justifyContent: 'space-between' }}>
             <div className={`fr-col-12 fr-col-md-6 ${styles.imageLeft}`}>
               <img
-                alt="Inégalités numériques"
+                alt=""
+                aria-hidden="true"
                 src="/vitrine/accueil/illustration-inegalites.png"
                 style={{ height: 'auto', width: '100%' }}
               />
@@ -200,7 +201,8 @@ export default function VitrineHomePage(): ReactElement {
             </div>
             <div className={`fr-col-12 fr-col-md-6 ${styles.imageRight}`}>
               <img
-                alt="Lieux d'inclusion"
+                alt=""
+                aria-hidden="true"
                 src="/vitrine/accueil/carte-france-logos.png"
                 style={{ height: 'auto', width: '100%' }}
               />

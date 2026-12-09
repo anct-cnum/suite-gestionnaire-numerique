@@ -43,7 +43,7 @@ function NotFoundVitrine(): ReactElement {
     <>
       <LienEvitement menu={menuPrincipalVitrine} />
       <EnTeteVitrine />
-      <main className="fr-container--fluid" id="content">
+      <main className="fr-container--fluid" id="content" role="main">
         <Erreur404 />
       </main>
       <PiedDePage vitrine />
