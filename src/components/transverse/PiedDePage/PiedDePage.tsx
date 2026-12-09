@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { ReactElement } from 'react'
 
 import ExternalLink from '@/components/shared/ExternalLink/ExternalLink'
+import { declarationDuSite, mentionPiedDePage } from '@/shared/declarationAccessibilite'
 
 export default function PiedDePage({ vitrine = false }: Props): ReactElement {
   const lienAccueil = vitrine
@@ -69,7 +70,7 @@ export default function PiedDePage({ vitrine = false }: Props): ReactElement {
             ) : null}
             <li className="fr-footer__bottom-item">
               <Link className="fr-footer__bottom-link" href="/accessibilite">
-                Accessibilité : non conforme
+                {mentionPiedDePage(declarationDuSite(vitrine))}
               </Link>
             </li>
             <li className="fr-footer__bottom-item">
