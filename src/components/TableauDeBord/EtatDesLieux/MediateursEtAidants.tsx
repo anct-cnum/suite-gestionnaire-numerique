@@ -9,40 +9,41 @@ import InformationDepliable, {
 } from '@/components/shared/Information/InformationDepliable'
 import { MediateursEtAidantsViewModel } from '@/presenters/tableauDeBord/mediateursEtAidantsPresenter'
 
+// RGAA 8.9 (#2416) : le chiffre et les libellés de la carte sont des paragraphes (icône en span) ; rendu inchangé
 export default function MediateursEtAidants({ viewModel }: Props): ReactElement {
   if (isErrorViewModel(viewModel)) {
     return (
       <div className="background-blue-france fr-p-3w fr-mb-1w fr-ml-1w">
-        <div className={`${styles.indicateurValeur} fr-m-0`}>
-          <TitleIcon background="white" icon="error-warning-line" />—
-        </div>
+        <p className={`${styles.indicateurValeur} fr-m-0`}>
+          <TitleIcon background="white" balise="span" icon="error-warning-line" />—
+        </p>
         <InformationDepliable>
-          <div className="font-weight-500">
+          <p className="font-weight-500 fr-mb-0">
             <span>Médiateurs et aidants numériques</span>
             <BoutonInformation libelle="Plus d'information sur les médiateurs et aidants numériques" />
-          </div>
+          </p>
           <TexteInformation>
             <p className="fr-text--sm fr-mb-0">
               Professionnels inscrits sur <strong>la Coop</strong> et/ou labellisés <strong>Aidants Connect.</strong>
             </p>
           </TexteInformation>
         </InformationDepliable>
-        <div className="fr-text--xs color-blue-france fr-mb-0">{viewModel.message}</div>
+        <p className="fr-text--xs color-blue-france fr-mb-0">{viewModel.message}</p>
       </div>
     )
   }
 
   return (
     <div className="background-blue-france fr-p-3w fr-mb-1w fr-ml-1w">
-      <div className={`${styles.indicateurValeur} fr-m-0`}>
-        <TitleIcon background="white" icon="map-pin-user-line" />
+      <p className={`${styles.indicateurValeur} fr-m-0`}>
+        <TitleIcon background="white" balise="span" icon="map-pin-user-line" />
         {viewModel.total}
-      </div>
+      </p>
       <InformationDepliable>
-        <div className="font-weight-500">
+        <p className="font-weight-500 fr-mb-0">
           <span>Médiateurs et aidants numériques</span>
           <BoutonInformation libelle="Plus d'information sur les médiateurs et aidants numériques" />
-        </div>
+        </p>
         <TexteInformation>
           <p className="fr-text--sm fr-mb-0">
             Professionnels inscrits sur <strong>la Coop</strong> et/ou labellisés <strong>Aidants Connect</strong>

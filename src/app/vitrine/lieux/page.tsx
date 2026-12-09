@@ -187,7 +187,9 @@ export default function LieuxPage(): ReactElement {
                 >
                   Hub Normandie
                 </h3>
-                <div
+                {/* RGAA 8.9 (#2416) : l'étiquette est un texte, donc un paragraphe ; rendu inchangé */}
+                <p
+                  className="fr-mb-0"
                   style={{
                     backgroundColor: '#e3e3fd',
                     borderRadius: '1rem',
@@ -207,7 +209,7 @@ export default function LieuxPage(): ReactElement {
                   >
                     Normandie
                   </span>
-                </div>
+                </p>
                 <p style={{ color: '#3a3a3a', fontSize: '1rem', lineHeight: '1.5rem', margin: 0 }}>
                   Cartographie des lieux d&apos;inclusion numérique du Hub Normandie
                 </p>
@@ -264,7 +266,9 @@ export default function LieuxPage(): ReactElement {
                 >
                   Cartographie nationale
                 </h3>
-                <div
+                {/* RGAA 8.9 (#2416) : l'étiquette est un texte, donc un paragraphe ; rendu inchangé */}
+                <p
+                  className="fr-mb-0"
                   style={{
                     backgroundColor: '#e3e3fd',
                     borderRadius: '1rem',
@@ -283,7 +287,7 @@ export default function LieuxPage(): ReactElement {
                   >
                     National
                   </span>
-                </div>
+                </p>
                 <p style={{ color: '#3a3a3a', fontSize: '1rem', lineHeight: '1.5rem', margin: 0 }}>
                   Nous sommes notre premier intégrateur
                 </p>

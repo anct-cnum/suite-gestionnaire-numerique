@@ -32,11 +32,14 @@ export const StatistiqueMateriel = ({
           className={`${iconConfig.icon} ri-2x fr-line-height-1 fr-text-label--blue-france`}
         />
       </div>
-      <div className="fr-flex fr-flex-gap-2v fr-justify-content-center fr-text--nowrap">
-        <span className="fr-text--bold">{numberToString(count)}</span>
-        <span className="fr-text-mention--grey">{numberToPercentage(proportion)}</span>
-      </div>
-      {label}
+      {/* MIN (#2416, RGAA 8.9) : nombre, part et libellé dans un paragraphe ; rendu inchangé */}
+      <p className="fr-text--sm fr-mb-0">
+        <span className="fr-flex fr-flex-gap-2v fr-justify-content-center fr-text--nowrap">
+          <span className="fr-text--bold">{numberToString(count)}</span>
+          <span className="fr-text-mention--grey">{numberToPercentage(proportion)}</span>
+        </span>
+        {label}
+      </p>
     </div>
   )
 }

@@ -18,12 +18,15 @@ export default function ResumeFeuilleDeRouteVitrine({ children, feuilleDeRoute }
       </div>
       <div className="fr-mb-3w">
         <h2 className="fr-h3 color-blue-france fr-mb-1w">{feuilleDeRoute.nom}</h2>
-        {feuilleDeRoute.porteur === undefined ? (
-          <div className="fr-tag">Aucune structure porteuse</div>
-        ) : (
-          <div className="fr-tag">{feuilleDeRoute.porteur.label}</div>
-        )}{' '}
-        <span>{feuilleDeRoute.wordingNombreCofinanceursEtBeneficiaires}</span>
+        {/* RGAA 8.9 (#2416) : porteur et nombre de bénéficiaires et co-financeurs dans un paragraphe ; rendu inchangé */}
+        <p className="fr-mb-0">
+          {feuilleDeRoute.porteur === undefined ? (
+            <span className="fr-tag">Aucune structure porteuse</span>
+          ) : (
+            <span className="fr-tag">{feuilleDeRoute.porteur.label}</span>
+          )}{' '}
+          <span>{feuilleDeRoute.wordingNombreCofinanceursEtBeneficiaires}</span>
+        </p>
       </div>
       <div className={localStyles.innerCard}>
         <div className={styles['align-items']}>

@@ -19,20 +19,21 @@ export type AccompagnementsRealisesEtat =
   | Readonly<{ resultat: AccompagnementsRealisesResult; statut: 'charge' }>
   | Readonly<{ statut: 'chargement' }>
 
+// RGAA 8.9 (#2416) : le chiffre et les libellés de la carte sont des paragraphes (icône en span) ; rendu inchangé
 export default function AccompagnementsRealisesView({ cibleTableau, etat }: ViewProps): ReactElement {
   if (etat.statut === 'chargement') {
     return (
       <>
         <div className="background-blue-france fr-p-3w fr-ml-1w">
-          <div className={`${styles.indicateurValeur} fr-m-0`}>
-            <TitleIcon background="white" icon="compass-3-line" />
+          <p className={`${styles.indicateurValeur} fr-m-0`}>
+            <TitleIcon background="white" balise="span" icon="compass-3-line" />
             <span className="color-grey">...</span>
-          </div>
+          </p>
           <InformationDepliable>
-            <div className="font-weight-500">
+            <p className="font-weight-500 fr-mb-0">
               <span> Accompagnements réalisés</span>
               <BoutonInformation libelle="Plus d'information sur les accompagnements réalisés" />
-            </div>
+            </p>
             <TexteInformation>
               <p className="fr-text--sm fr-mb-0">
                 Depuis <strong>2021</strong>, avec les dispositifs <strong>Conseillers Numériques</strong> et
@@ -65,14 +66,14 @@ export default function AccompagnementsRealisesView({ cibleTableau, etat }: View
     return (
       <>
         <div className="background-blue-france fr-p-3w fr-ml-1w">
-          <div className={`${styles.indicateurValeur} fr-m-0`}>
-            <TitleIcon background="white" icon="error-warning-line" />—
-          </div>
+          <p className={`${styles.indicateurValeur} fr-m-0`}>
+            <TitleIcon background="white" balise="span" icon="error-warning-line" />—
+          </p>
           <InformationDepliable>
-            <div className="font-weight-500">
+            <p className="font-weight-500 fr-mb-0">
               <span> Accompagnements réalisés</span>
               <BoutonInformation libelle="Plus d'information sur les accompagnements réalisés" />
-            </div>
+            </p>
             <TexteInformation>
               <p className="fr-text--sm fr-mb-0">
                 Depuis <strong>2021</strong>, avec les dispositifs <strong>Conseillers Numériques</strong> et
@@ -80,7 +81,7 @@ export default function AccompagnementsRealisesView({ cibleTableau, etat }: View
               </p>
             </TexteInformation>
           </InformationDepliable>
-          <div className="fr-text--xs color-blue-france fr-mb-0">{etat.message}</div>
+          <p className="fr-text--xs color-blue-france fr-mb-0">{etat.message}</p>
         </div>
         <div className="background-blue-france fr-p-3w fr-ml-1w fr-mt-1w">
           <InformationDepliable>
@@ -94,7 +95,7 @@ export default function AccompagnementsRealisesView({ cibleTableau, etat }: View
               <p className="fr-text--sm fr-mb-0">Accompagnements saisis sur La Coop</p>
             </TexteInformation>
           </InformationDepliable>
-          <div className="fr-text--xs color-blue-france fr-mb-0">{etat.message}</div>
+          <p className="fr-text--xs color-blue-france fr-mb-0">{etat.message}</p>
         </div>
       </>
     )
@@ -110,15 +111,15 @@ export default function AccompagnementsRealisesView({ cibleTableau, etat }: View
   return (
     <>
       <div className="background-blue-france fr-p-3w fr-ml-1w">
-        <div className={`${styles.indicateurValeur} fr-m-0`}>
-          <TitleIcon background="white" icon="compass-3-line" />
+        <p className={`${styles.indicateurValeur} fr-m-0`}>
+          <TitleIcon background="white" balise="span" icon="compass-3-line" />
           {formaterEnNombreFrancais(resultat.nombreTotal)}
-        </div>
+        </p>
         <InformationDepliable>
-          <div className="font-weight-500">
+          <p className="font-weight-500 fr-mb-0">
             <span> Accompagnements réalisés</span>
             <BoutonInformation libelle="Plus d'information sur les accompagnements réalisés" />
-          </div>
+          </p>
           <TexteInformation>
             <p className="fr-text--sm fr-mb-0">
               Depuis 2021, avec les dispositifs <strong>Conseillers Numériques</strong> et{' '}

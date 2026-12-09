@@ -48,19 +48,47 @@ describe('statistiques sur les accompagnements', () => {
     ])
     expect(screen.getAllByRole('tabpanel')).toHaveLength(2)
   })
+
+  it('le nombre, la part et le libellé de chaque type d’accompagnement et de chaque matériel sont des paragraphes (RGAA 8.9)', () => {
+    // WHEN
+    afficherLesActivites({
+      materiels: [{ count: 12, label: 'Ordinateur', proportion: 47.6, value: 'Ordinateur' }],
+      tags: [],
+      typeActivites: [
+        { count: 28, label: 'Individuel', proportion: 58.1, value: 'Individuel' },
+        { count: 20, label: 'Collectif', proportion: 41.9, value: 'Collectif' },
+      ],
+    })
+
+    // THEN
+    ;['28', '58,1 %', 'Accompagnements individuels', '20', '41,9 %', 'Participants aux ateliers'].forEach((texte) => {
+      expect(screen.getByText(texte).closest('p, div')?.tagName).toBe('P')
+    })
+    const materiel = screen.getByText('Ordinateur')
+    expect(materiel.tagName).toBe('P')
+    expect(materiel.textContent).toBe('1247,6 %Ordinateur')
+  })
 })
 
-function afficherLesActivites({ tags }: Readonly<{ tags: ActivitesStats['tags'] }>): void {
+function afficherLesActivites({
+  materiels = [],
+  tags,
+  typeActivites = [],
+}: Readonly<{
+  materiels?: ActivitesStats['materiels']
+  tags: ActivitesStats['tags']
+  typeActivites?: ActivitesStats['typeActivites']
+}>): void {
   render(
     <StatistiquesActivites
       activites={{
         durees: [],
-        materiels: [],
+        materiels,
         tags,
         thematiques: [],
         thematiquesDemarches: [],
         total: 0,
-        typeActivites: [],
+        typeActivites,
         typeLieu: [],
       }}
       totalCounts={{
