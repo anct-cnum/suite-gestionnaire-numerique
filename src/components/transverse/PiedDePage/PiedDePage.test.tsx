@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import PiedDePage from './PiedDePage'
+import { declarationDuSite, mentionPiedDePage } from '@/shared/declarationAccessibilite'
 
 describe('pied de page', () => {
   it.each([
@@ -13,6 +14,28 @@ describe('pied de page', () => {
 
     // THEN
     expect(screen.getByRole('contentinfo')).toHaveAttribute('role', 'contentinfo')
+  })
+
+  it.each([
+    {
+      intention: 'sur la vitrine, reprend l’état de la déclaration du site vitrine',
+      mention: 'Accessibilité : partiellement conforme',
+      vitrine: true,
+    },
+    {
+      intention: 'dans l’application connectée, garde la mention de l’application',
+      mention: 'Accessibilité : non conforme',
+      vitrine: false,
+    },
+  ])('$intention', ({ mention, vitrine }) => {
+    // WHEN
+    render(<PiedDePage vitrine={vitrine} />)
+
+    // THEN
+    const piedDePage = screen.getByRole('contentinfo')
+    const lienAccessibilite = within(piedDePage).getByRole('link', { name: mention })
+    expect(lienAccessibilite).toHaveAttribute('href', '/accessibilite')
+    expect(mention).toBe(mentionPiedDePage(declarationDuSite(vitrine)))
   })
 
   it('sur la vitrine, propose en premier un lien vers le plan du site (RGAA 12.1)', () => {
@@ -31,7 +54,7 @@ describe('pied de page', () => {
     expect(intitules.slice(position - 1, position + 2)).toStrictEqual([
       'data.gouv.fr',
       'Plan du site',
-      'Accessibilité : non conforme',
+      'Accessibilité : partiellement conforme',
     ])
   })
 

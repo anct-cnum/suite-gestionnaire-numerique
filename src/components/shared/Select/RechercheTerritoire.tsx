@@ -129,9 +129,9 @@ export default function RechercheTerritoire({
         {label}
       </label>
       {avecValidation ? (
-        <div className="fr-input-wrap fr-input-wrap--addon">
+        <div className={`fr-input-wrap fr-input-wrap--addon ${classes.champEtBouton}`}>
           {champDeRecherche}
-          <button className="fr-btn fr-btn--icon-left fr-icon-search-line" type="submit">
+          <button className={`fr-btn fr-btn--icon-left fr-icon-search-line ${classes.boutonRechercher}`} type="submit">
             Rechercher
           </button>
         </div>
@@ -379,6 +379,17 @@ function libelleDuPied(resultat: Resultat): ReactElement {
   )
 }
 
+// Sous le point de rupture sm du DSFR (le bouton Rechercher passe sous le champ, voir le module CSS)
+const mobile = '@media (width < 36rem)'
+
+// Textes longs ou espacement du texte redéfini : retour à la ligne plutôt que « … » (RGAA 10.11, 10.12)
+const sansTroncature = {
+  overflow: 'visible',
+  overflowWrap: 'break-word',
+  textOverflow: 'clip',
+  whiteSpace: 'normal',
+} as const
+
 function stylesRechercheTerritoire(
   enErreur: boolean,
   avecBoutonEffacer: boolean
@@ -403,7 +414,12 @@ function stylesRechercheTerritoire(
     input: (styles, state) => ({
       ...base.input?.(styles, state),
       color: 'var(--text-label-grey)',
+      // Saisie plus longue que le champ : le texte défile dans le champ au lieu de passer sous le bouton Effacer
+      // et d'être coupé (RGAA 10.12)
+      gridTemplateColumns: '0 minmax(2px, 1fr)',
       margin: 0,
+      maxWidth: '100%',
+      minWidth: 0,
       padding: 0,
     }),
     menu: (styles, state) => ({
@@ -412,6 +428,10 @@ function stylesRechercheTerritoire(
       backgroundColor: 'var(--background-overlap-grey)',
       // Ombre portée de la maquette (les ombres du DSFR ne sont pas exposées en variables CSS)
       boxShadow: '0 8px 8px 0 rgba(0, 0, 0, .1)',
+      // Sur mobile, le champ occupe toute la largeur : la liste ne doit pas déborder de l'écran (RGAA 10.12)
+      [mobile]: {
+        maxWidth: '100%',
+      },
     }),
     menuList: (styles) => ({
       ...styles,
@@ -434,7 +454,11 @@ function stylesRechercheTerritoire(
         color: state.isSelected ? 'var(--text-title-blue-france)' : 'var(--text-default-grey)',
         fontWeight: state.isSelected ? 700 : undefined,
         lineHeight: '1.5rem',
+        // Option active visible au clavier : contour contrasté, le fond de survol seul ne suffit pas (RGAA 10.7)
+        outline: state.isFocused ? '2px solid var(--border-active-blue-france)' : undefined,
+        outlineOffset: '-2px',
         padding: '.625rem 1rem',
+        ...sansTroncature,
       }
     },
     placeholder: (styles) => ({
@@ -442,14 +466,13 @@ function stylesRechercheTerritoire(
       color: 'var(--text-mention-grey)',
       fontStyle: 'italic',
       margin: 0,
-      overflow: 'hidden',
-      textOverflow: 'ellipsis',
-      whiteSpace: 'nowrap',
+      ...sansTroncature,
     }),
     singleValue: (styles) => ({
       ...styles,
       color: 'var(--text-default-grey)',
       margin: 0,
+      ...sansTroncature,
     }),
     valueContainer: (styles) => ({
       ...styles,

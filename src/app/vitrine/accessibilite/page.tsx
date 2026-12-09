@@ -2,6 +2,7 @@ import { Metadata } from 'next'
 import { ReactElement } from 'react'
 
 import Accessibilite from '@/components/Accessibilite/Accessibilite'
+import { declarationDuSite } from '@/shared/declarationAccessibilite'
 
 export const metadata: Metadata = {
   description:
@@ -14,5 +15,5 @@ export const metadata: Metadata = {
 }
 
 export default function AccessibiliteController(): ReactElement {
-  return <Accessibilite />
+  return <Accessibilite declaration={declarationDuSite(true)} />
 }
