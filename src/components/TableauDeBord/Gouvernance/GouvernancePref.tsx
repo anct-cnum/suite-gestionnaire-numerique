@@ -10,6 +10,7 @@ import tableauDeBordStyles from '../TableauDeBord.module.css'
 import { ErrorViewModel } from '@/components/shared/ErrorViewModel'
 import { GouvernanceViewModel } from '@/presenters/tableauDeBord/gouvernancePrefPresenter'
 
+// RGAA 8.9 (#2416) : le chiffre et les libellés des cartes sont des paragraphes (icône en span) ; rendu inchangé
 export default function GouvernancePref({ gouvernanceViewModel, lienGouvernance }: Props): ReactElement {
   if (isErrorViewModel(gouvernanceViewModel)) {
     return (
@@ -34,27 +35,27 @@ export default function GouvernancePref({ gouvernanceViewModel, lienGouvernance 
         </div>
         <ul className={`fr-raw-list ${styles.cartesContainer}`}>
           <li className={`${styles.carte} background-blue-france fr-p-3w`}>
-            <div className={`${tableauDeBordStyles.indicateurValeur} fr-m-0`}>
-              <TitleIcon background="white" icon="bank-line" />-
-            </div>
-            <div className="fr-text--md fr-mb-0" style={{ fontWeight: 500 }}>
+            <p className={`${tableauDeBordStyles.indicateurValeur} fr-m-0`}>
+              <TitleIcon background="white" balise="span" icon="bank-line" />-
+            </p>
+            <p className="fr-text--md fr-mb-0" style={{ fontWeight: 500 }}>
               Membres de la gouvernance
-            </div>
-            <div className="fr-text--xs color-blue-france fr-mb-0">Erreur lors du chargement des données</div>
+            </p>
+            <p className="fr-text--xs color-blue-france fr-mb-0">Erreur lors du chargement des données</p>
           </li>
           <li className={`${styles.carte} background-blue-france fr-p-3w`}>
-            <div className={`${tableauDeBordStyles.indicateurValeur} fr-m-0`}>
-              <TitleIcon background="white" icon="community-line" />-
-            </div>
-            <div className="font-weight-500">Collectivité impliquées</div>
-            <div className="fr-text--xs color-blue-france fr-mb-0">Erreur lors du chargement des données</div>
+            <p className={`${tableauDeBordStyles.indicateurValeur} fr-m-0`}>
+              <TitleIcon background="white" balise="span" icon="community-line" />-
+            </p>
+            <p className="font-weight-500 fr-mb-0">Collectivité impliquées</p>
+            <p className="fr-text--xs color-blue-france fr-mb-0">Erreur lors du chargement des données</p>
           </li>
           <li className={`${styles.carte} background-blue-france fr-p-3w`}>
-            <div className={`${tableauDeBordStyles.indicateurValeur} fr-m-0`}>
-              <TitleIcon background="white" icon="file-download-line" />-
-            </div>
-            <div className="font-weight-500">Feuilles de route déposées</div>
-            <div className="fr-text--xs color-blue-france fr-mb-0">Erreur lors du chargement des données</div>
+            <p className={`${tableauDeBordStyles.indicateurValeur} fr-m-0`}>
+              <TitleIcon background="white" balise="span" icon="file-download-line" />-
+            </p>
+            <p className="font-weight-500 fr-mb-0">Feuilles de route déposées</p>
+            <p className="fr-text--xs color-blue-france fr-mb-0">Erreur lors du chargement des données</p>
           </li>
         </ul>
       </BlocCard>
@@ -80,29 +81,29 @@ export default function GouvernancePref({ gouvernanceViewModel, lienGouvernance 
       </div>
       <ul className={`fr-raw-list ${styles.cartesContainer}`}>
         <li className={`${styles.carte} background-blue-france fr-p-3w`}>
-          <div className={`${tableauDeBordStyles.indicateurValeur} fr-m-0`}>
-            <TitleIcon background="white" icon="bank-line" />
+          <p className={`${tableauDeBordStyles.indicateurValeur} fr-m-0`}>
+            <TitleIcon background="white" balise="span" icon="bank-line" />
             {gouvernanceViewModel.membre.total}
-          </div>
-          <div className="fr-text--md fr-mb-0" style={{ fontWeight: 500 }}>
+          </p>
+          <p className="fr-text--md fr-mb-0" style={{ fontWeight: 500 }}>
             Membres de la gouvernance
-          </div>
-          <div className="fr-text--xs color-blue-france fr-mb-0">
+          </p>
+          <p className="fr-text--xs color-blue-france fr-mb-0">
             dont <span style={{ fontWeight: 700 }}>{gouvernanceViewModel.membre.coporteur} coporteurs</span>
-          </div>
+          </p>
         </li>
         <li className={`${styles.carte} background-blue-france fr-p-3w`}>
-          <div className={`${tableauDeBordStyles.indicateurValeur} fr-m-0`}>
-            <TitleIcon background="white" icon="file-download-line" />
+          <p className={`${tableauDeBordStyles.indicateurValeur} fr-m-0`}>
+            <TitleIcon background="white" balise="span" icon="file-download-line" />
             {gouvernanceViewModel.feuilleDeRoute.total}
-          </div>
-          <div className="fr-text--md fr-mb-0" style={{ fontWeight: 500 }}>
+          </p>
+          <p className="fr-text--md fr-mb-0" style={{ fontWeight: 500 }}>
             Feuilles de route déposées
-          </div>
-          <div className="fr-text--xs color-blue-france fr-mb-0">
+          </p>
+          <p className="fr-text--xs color-blue-france fr-mb-0">
             comprenant{' '}
             <span style={{ fontWeight: 700 }}>{gouvernanceViewModel.feuilleDeRoute.action} actions enregistrées</span>
-          </div>
+          </p>
         </li>
       </ul>
     </BlocCard>

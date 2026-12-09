@@ -19,8 +19,11 @@ export default function LieuxInclusionCategory(props: Props): ReactElement {
             </div>
             <p className="fr-display--lg fr-text--bold fr-mb-1v">{nombreLieuxInclusion}</p>
             <InformationDepliable>
-              Lieux d&apos;inclusion numérique
-              <BoutonInformation libelle="Plus d'information sur les lieux d'inclusion numérique" />
+              {/* RGAA 8.9 (#2416) : le libellé est un texte, donc un paragraphe ; rendu inchangé */}
+              <p className="fr-mb-0">
+                Lieux d&apos;inclusion numérique
+                <BoutonInformation libelle="Plus d'information sur les lieux d'inclusion numérique" />
+              </p>
               <TexteInformation>
                 <p className="fr-text--sm fr-mb-0">
                   Nombre de lieux affichés sur la <strong>cartographie nationale</strong> des lieux d&apos;inclusion

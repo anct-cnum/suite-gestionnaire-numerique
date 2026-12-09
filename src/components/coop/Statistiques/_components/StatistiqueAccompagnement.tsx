@@ -32,14 +32,15 @@ export const StatistiqueAccompagnement = ({
       )}
       <div>
         {/* MIN (#2246) : le nombre et la part passent à la ligne au lieu de déborder */}
-        <div className="fr-flex fr-direction-row fr-align-items-baseline fr-flex-wrap">
+        {/* MIN (#2416, RGAA 8.9) : chiffres et libellé en paragraphes ; rendu inchangé */}
+        <p className="fr-flex fr-direction-row fr-align-items-baseline fr-flex-wrap fr-mb-0">
           <span className="fr-h4 fr-mb-0">{numberToString(count ?? 0)}</span>
           <span className="fr-ml-2v fr-text--sm fr-mb-0 fr-text-mention--grey ">{numberToPercentage(proportion)}</span>
           {children}
-        </div>
-        <div className="fr-text--sm fr-mb-0">
+        </p>
+        <p className="fr-text--sm fr-mb-0">
           {isKnownType ? typeActivitePluralLabels[typeActivite as TypeActivite] : typeActivite}
-        </div>
+        </p>
       </div>
     </div>
   )

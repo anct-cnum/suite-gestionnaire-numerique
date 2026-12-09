@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { getDefaultNormalizer, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -81,6 +81,32 @@ describe('statistiques générales sur les accompagnements', () => {
       .map((item) => item.textContent)
     expect(detail).toStrictEqual(['2\u202F813 accompagnements individuels', '0 participations lors de 0 ateliers*'])
   })
+
+  it('les chiffres et libellés des cartes sont des paragraphes, le détail des bénéficiaires une liste (RGAA 8.9)', () => {
+    // WHEN
+    afficherLesStatistiques()
+
+    // THEN : espace fine insécable des milliers conservée, pour ne pas confondre avec la cellule du tableau
+    const sansReduireLesEspaces = { normalizer: getDefaultNormalizer({ collapseWhitespace: false }) }
+    ;['2\u202F813', '52', 'Bénéficiaires accompagnés'].forEach((texte) => {
+      expect(screen.getByText(texte, sansReduireLesEspaces).tagName).toBe('P')
+    })
+    const libelleAccompagnements = screen
+      .getByRole('button', { name: "Plus d'information à propos des accompagnements" })
+      .closest('p, div')
+    expect(libelleAccompagnements?.tagName).toBe('P')
+    expect(libelleAccompagnements?.textContent).toBe("Accompagnements Plus d'information à propos des accompagnements")
+    const suivis = screen.getByText(/bénéficiaires suivis/)
+    const detail = suivis.closest('ul')
+    expect(detail).not.toBeNull()
+    const beneficiaires = within(detail as HTMLElement)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent)
+    expect(beneficiaires).toStrictEqual([
+      '12 bénéficiaires suivis',
+      "40 bénéficiaires anonymesPlus d'information à propos des bénéficiaires anonymes",
+    ])
+  })
 })
 
 function afficherLesStatistiques(): void {
@@ -117,7 +143,7 @@ function afficherLesStatistiques(): void {
           individuels: { proportion: 100, total: 2813 },
           total: 2813,
         },
-        beneficiaires: { anonymes: 0, nouveaux: 0, suivis: 0, total: 0 },
+        beneficiaires: { anonymes: 40, nouveaux: 0, suivis: 12, total: 52 },
       }}
     />
   )

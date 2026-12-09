@@ -42,8 +42,10 @@ export default function CarteFranceVitrine(): ReactElement {
 
   const departementsViewModel = transformerDonneesCarteFranceVitrine()
 
+  // RGAA 8.9 (#2416) : un texte est un paragraphe ; rendu inchangé
   const legend = (
-    <div
+    <p
+      className="fr-mb-0"
       style={{
         color: 'var(--light-text-title-grey, #161616)',
         fontFamily: 'Marianne',
@@ -55,7 +57,7 @@ export default function CarteFranceVitrine(): ReactElement {
       }}
     >
       Cliquez sur un département, ou choisissez-le dans la liste.
-    </div>
+    </p>
   )
 
   return (

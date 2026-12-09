@@ -9,30 +9,31 @@ import InformationDepliable, {
 } from '@/components/shared/Information/InformationDepliable'
 import { LieuxInclusionNumeriqueViewModel } from '@/presenters/tableauDeBord/lieuxInclusionNumeriquePresenter'
 
+// RGAA 8.9 (#2416) : le chiffre et les libellés de la carte sont des paragraphes (icône en span) ; rendu inchangé
 export default function LieuxInclusionNumerique({ viewModel }: Props): ReactElement {
   if (isErrorViewModel(viewModel)) {
     return (
       <div className="background-blue-france fr-p-3w fr-mb-1w fr-ml-1w">
-        <div className={`${styles.indicateurValeur} fr-m-0`}>
-          <TitleIcon background="white" icon="error-warning-line" />—
-        </div>
-        <div className="font-weight-500">Lieux d&apos;inclusion numérique</div>
-        <div className="fr-text--xs color-blue-france fr-mb-0">{viewModel.message}</div>
+        <p className={`${styles.indicateurValeur} fr-m-0`}>
+          <TitleIcon background="white" balise="span" icon="error-warning-line" />—
+        </p>
+        <p className="font-weight-500 fr-mb-0">Lieux d&apos;inclusion numérique</p>
+        <p className="fr-text--xs color-blue-france fr-mb-0">{viewModel.message}</p>
       </div>
     )
   }
 
   return (
     <div className="background-blue-france fr-p-3w fr-mb-1w fr-ml-1w">
-      <div className={`${styles.indicateurValeur} fr-m-0`}>
-        <TitleIcon background="white" icon="map-pin-2-line" />
+      <p className={`${styles.indicateurValeur} fr-m-0`}>
+        <TitleIcon background="white" balise="span" icon="map-pin-2-line" />
         {viewModel.nombreLieux}
-      </div>
+      </p>
       <InformationDepliable>
-        <div className="font-weight-500">
+        <p className="font-weight-500 fr-mb-0">
           <span>Lieux d&apos;inclusion numérique</span>
           <BoutonInformation libelle="Plus d'information sur les lieux d'inclusion numérique" />
-        </div>
+        </p>
         <TexteInformation>
           <p className="fr-text--sm fr-mb-0">
             Lieux référencés sur la <strong>Cartographie nationale</strong> des lieux d&apos;inclusion numérique.

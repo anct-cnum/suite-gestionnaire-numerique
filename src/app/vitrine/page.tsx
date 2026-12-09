@@ -96,7 +96,8 @@ export default function VitrineHomePage(): ReactElement {
           {/* Bloc 2 : Approche renouvelée (Texte gauche / Image droite) */}
           <div className="fr-grid-row fr-mb-0w" style={{ alignItems: 'center', justifyContent: 'space-between' }}>
             <div className={`fr-col-12 fr-col-md-5 ${styles.contentLeft}`}>
-              <h2 className="fr-h2 fr-mb-0">Une approche renouvelée de l&apos;inclusion numérique</h2>
+              {/* RGAA 9.1 (#2416) : sous-partie de « Quel enjeu pour l'inclusion numérique… », niveau 3 ; taille inchangée */}
+              <h3 className="fr-h2 fr-mb-0">Une approche renouvelée de l&apos;inclusion numérique</h3>
               <p className="fr-text--md fr-mb-0">
                 Concrètement, tous les individus ne sont pas en situation de tirer les mêmes profits des technologies
                 numériques dans leur vie quotidienne. Loin d&apos;être une simple question d&apos;âge, cette capacité
@@ -128,10 +129,11 @@ export default function VitrineHomePage(): ReactElement {
           <div className="fr-grid-row" style={{ alignItems: 'center', justifyContent: 'space-between' }}>
             <div className="fr-col-12 fr-col-md-5" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <p className="fr-text--md  fr-mb-0">Ici réside désormais l&apos;enjeu de l&apos;inclusion numérique :</p>
-              <h2 className="fr-h2 fr-mb-0">
+              {/* RGAA 9.1 (#2416) : niveau 3, comme le titre précédent ; taille inchangée */}
+              <h3 className="fr-h2 fr-mb-0">
                 Permettre à toutes, tous, sans distinction, d&apos;utiliser le numérique pour accroître son bien-être et
                 favoriser son pouvoir d&apos;agir dans la société.
-              </h2>
+              </h3>
             </div>
             <div className="fr-col-12 fr-col-md-6" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div>

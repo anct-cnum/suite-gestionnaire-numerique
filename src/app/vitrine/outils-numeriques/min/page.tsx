@@ -108,7 +108,8 @@ export default function MonInclusionNumeriquePage(): ReactElement {
                 flexDirection: 'column',
               }}
             >
-              <div style={{ marginBottom: '24px' }}>
+              {/* RGAA 8.9 (#2416) : le badge est un texte, donc dans un paragraphe ; rendu inchangé */}
+              <p style={{ marginBottom: '24px' }}>
                 <span
                   className="fr-badge fr-badge--sm"
                   style={{
@@ -118,7 +119,7 @@ export default function MonInclusionNumeriquePage(): ReactElement {
                 >
                   <span aria-hidden="true" className="fr-icon-flashlight-fill fr-icon--xs" /> Nouvelle plateforme
                 </span>
-              </div>
+              </p>
               <h1 className={styles.heroTitle}>Mon Inclusion Numérique</h1>
               <p
                 className="fr-text--lead"

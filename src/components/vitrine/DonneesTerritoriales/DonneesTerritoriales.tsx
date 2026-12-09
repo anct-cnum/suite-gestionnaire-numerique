@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { memo, ReactElement, useState } from 'react'
 
@@ -76,16 +77,19 @@ export default function DonneesTerritoriales({ departements }: Props): ReactElem
                     </div>
                   ) : (
                     <div style={{ textAlign: 'center' }}>
-                      <button
+                      {/* RGAA 7.1 (#2416) : il mène à une autre page, c'est un lien ; rendu de bouton DSFR inchangé */}
+                      <Link
                         className="fr-btn fr-btn--tertiary fr-btn--icon-right fr-icon-arrow-right-line"
-                        onClick={() => {
-                          setNavigationEnCours(true)
-                          router.push('/donnees-territoriales/synthese-et-indicateurs/national')
+                        href="/donnees-territoriales/synthese-et-indicateurs/national"
+                        onClick={(event) => {
+                          // Ouverture dans un nouvel onglet ou une nouvelle fenêtre : cette page ne change pas
+                          if (!event.ctrlKey && !event.metaKey && !event.shiftKey) {
+                            setNavigationEnCours(true)
+                          }
                         }}
-                        type="button"
                       >
                         Voir les données nationales
-                      </button>
+                      </Link>
                     </div>
                   )}
                 </div>

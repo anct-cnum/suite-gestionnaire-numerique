@@ -52,8 +52,10 @@ export const StatistiquesGenerales = ({
       <div className="fr-grid-row fr-flex-gap-6v fr-background-default--grey fr-border-radius--16">
         <div className="fr-flex fr-direction-column fr-flex-gap-6v fr-col-xl-4 fr-col-12">
           <div className="fr-px-4v fr-px-md-8v fr-py-6v fr-border-radius--16 fr-background-alt--brown-caramel fr-width-full">
+            {/* MIN (#2416, RGAA 8.9) : chiffres et libellés des cartes en paragraphes, détail des bénéficiaires en liste ;
+                rendu inchangé */}
             <div className="fr-flex fr-align-items-center fr-justify-content-space-between">
-              <span className="fr-h2 fr-mb-0">{numberToString(totalCounts.accompagnements.total)}</span>
+              <p className="fr-h2 fr-mb-0">{numberToString(totalCounts.accompagnements.total)}</p>
               <span
                 className="ri-service-line ri-2x"
                 style={{
@@ -64,10 +66,10 @@ export const StatistiquesGenerales = ({
             </div>
             {/* MIN (#2350, RGAA 7.3) : le « i » déplie son texte dans la page au lieu d'une infobulle */}
             <InformationDepliable>
-              <div className="fr-text--bold fr-text--sm fr-mb-0 fr-mt-1v">
+              <p className="fr-text--bold fr-text--sm fr-mb-0 fr-mt-1v">
                 Accompagnement{sPluriel(totalCounts.accompagnements.total)}{' '}
                 <BoutonInformationCoop className="fr-px-2v" libelle="Plus d'information à propos des accompagnements" />
-              </div>
+              </p>
               <TexteInformation>
                 <p className="fr-text--sm fr-mb-0">
                   {numberToString(totalCounts.accompagnements.total)} accompagnements au total dont&nbsp;:
@@ -94,7 +96,7 @@ export const StatistiquesGenerales = ({
           </div>
           <div className="fr-px-4v fr-px-md-8v fr-py-6v fr-border-radius--16 fr-background-alt--brown-caramel fr-flex-grow-1">
             <div className="fr-flex fr-align-items-center fr-justify-content-space-between">
-              <span className="fr-h2 fr-mb-0 fr-text--nowrap">{numberToString(totalCounts.beneficiaires.total)}</span>
+              <p className="fr-h2 fr-mb-0 fr-text--nowrap">{numberToString(totalCounts.beneficiaires.total)}</p>
               <span
                 className="ri-user-heart-line ri-2x"
                 style={{
@@ -104,19 +106,19 @@ export const StatistiquesGenerales = ({
               />
             </div>
             <div className="fr-mt-2v">
-              <div className="fr-text--sm fr-text--bold fr-mb-0">
+              <p className="fr-text--sm fr-text--bold fr-mb-0">
                 Bénéficiaire{sPluriel(totalCounts.beneficiaires.total)} accompagné
                 {sPluriel(totalCounts.beneficiaires.total)}
-              </div>
+              </p>
             </div>
-            <div className="fr-text-mention--grey fr-text--sm fr-mb-0 fr-mt-4v">
-              <div>
+            <ul className="fr-raw-list fr-text-mention--grey fr-text--sm fr-mb-0 fr-mt-4v">
+              <li>
                 <strong>{numberToString(totalCounts.beneficiaires.suivis)}</strong> bénéficiaire
                 {sPluriel(totalCounts.beneficiaires.suivis)} suivi
                 {sPluriel(totalCounts.beneficiaires.suivis)}
-              </div>
-              <InformationDepliable>
-                <div>
+              </li>
+              <li>
+                <InformationDepliable>
                   <strong>{numberToString(totalCounts.beneficiaires.anonymes)}</strong> bénéficiaire
                   {sPluriel(totalCounts.beneficiaires.anonymes)} anonyme
                   {sPluriel(totalCounts.beneficiaires.anonymes)}
@@ -124,12 +126,12 @@ export const StatistiquesGenerales = ({
                     className="fr-px-1v fr-ml-1v"
                     libelle="Plus d'information à propos des bénéficiaires anonymes"
                   />
-                </div>
-                <TexteInformation>
-                  Les bénéficiaires anonymes sont comptabilisés comme 1 nouveau bénéficiaire à chaque accompagnement.
-                </TexteInformation>
-              </InformationDepliable>
-            </div>
+                  <TexteInformation>
+                    Les bénéficiaires anonymes sont comptabilisés comme 1 nouveau bénéficiaire à chaque accompagnement.
+                  </TexteInformation>
+                </InformationDepliable>
+              </li>
+            </ul>
           </div>
         </div>
         {/* #2251 : fr-min-width-0 : le tableau défile dans son conteneur au lieu d'élargir la colonne en mobile */}
