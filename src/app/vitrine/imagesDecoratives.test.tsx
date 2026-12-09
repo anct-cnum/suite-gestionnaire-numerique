@@ -24,7 +24,7 @@ describe('images de la vitrine (RGAA 1.2 et 1.3)', () => {
       page: VitrineHomePage,
     },
     {
-      alternativesConservees: ['Numi Hub Normandie', 'Cartographie Nationale'],
+      alternativesConservees: ['Numi Hub Normandie'],
       intention: 'lieux',
       page: LieuxPage,
     },

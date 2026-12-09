@@ -312,7 +312,8 @@ export default function LieuxPage(): ReactElement {
                 }}
               >
                 <img
-                  alt="Cartographie Nationale"
+                  alt=""
+                  aria-hidden="true"
                   src="/vitrine/lieux/logo-cartographie-nationale.png"
                   style={{ height: 'auto', maxHeight: '11.25rem', maxWidth: '17.5rem', width: 'auto' }}
                 />
