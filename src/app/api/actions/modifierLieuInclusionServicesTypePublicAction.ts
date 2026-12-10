@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
+import { identifiantDeLieuValidator } from './shared/identifiantDeLieu'
 import { avecJournalisationMin } from './shared/journalisation'
 import { verifierDroitsLieu } from './shared/verifierDroitsLieu'
 import { PrismaLieuInclusionRepository } from '@/gateways/PrismaLieuInclusionRepository'
@@ -21,7 +22,7 @@ export async function modifierLieuInclusionServicesTypePublicAction(
       }
 
       // Vérification des droits (session, [bêta], lieu, rôle)
-      const droits = await verifierDroitsLieu(actionParams.structureId, {
+      const droits = await verifierDroitsLieu(validationResult.data.structureId, {
         action: 'modifier',
         reserveAuxBetaTesteurs: false,
       })
@@ -36,7 +37,7 @@ export async function modifierLieuInclusionServicesTypePublicAction(
       ).handle({
         priseEnChargeSpecifique: actionParams.priseEnChargeSpecifique,
         publicsSpecifiquementAdresses: actionParams.publicsSpecifiquementAdresses,
-        structureId: actionParams.structureId,
+        structureId: droits.lieuId,
       })
 
       // Invalider le cache de la page
@@ -59,5 +60,5 @@ const validator = z.object({
   path: z.string().min(1, { message: 'Le chemin doit être renseigné' }),
   priseEnChargeSpecifique: z.array(z.string()),
   publicsSpecifiquementAdresses: z.array(z.string()),
-  structureId: z.string().min(1, { message: "L'identifiant de la structure doit être renseigné" }),
+  structureId: identifiantDeLieuValidator("L'identifiant de la structure doit être renseigné"),
 })

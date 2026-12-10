@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
+import { identifiantDeLieuValidator } from './shared/identifiantDeLieu'
 import { avecJournalisationMin } from './shared/journalisation'
 import {
   complementAdresseDuStandard,
@@ -55,7 +56,7 @@ export async function modifierLieuInclusionInformationsGeneralesAction(
         new Date()
       ).handle({
         modification,
-        structureId: validationResult.data.structureId,
+        structureId: droits.lieuId,
       })
 
       if (result !== 'OK') {
@@ -129,7 +130,7 @@ const validator = z.object({
   nom: nomDuStandard,
   path: z.string().min(1, { message: 'Le chemin doit être renseigné' }),
   siret: siretDuStandard,
-  structureId: z.string().min(1, { message: "L'identifiant de la structure doit être renseigné" }),
+  structureId: identifiantDeLieuValidator("L'identifiant de la structure doit être renseigné"),
   typologies: typologiesDuStandard.pipe(
     z.array(z.string()).min(1, { message: 'Au moins une typologie doit être renseignée' })
   ),

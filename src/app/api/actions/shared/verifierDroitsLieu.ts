@@ -1,3 +1,4 @@
+import { estUnIdentifiantDeLieu } from './identifiantDeLieu'
 import prisma from '../../../../../prisma/prismaClient'
 import { GestionnaireGroupement } from '@/domain/GestionnaireGroupement'
 import { GestionnaireStructure } from '@/domain/GestionnaireStructure'
@@ -16,7 +17,16 @@ import { resoudreContexte } from '@/use-cases/queries/ResoudreContexte'
 // session → [flag bêta] → lieu chargé → droits du rôle. Un lieu géré dans la Coop
 // suit les mêmes droits : le registre main.lieu_inclusion fait foi, la Coop y lit les
 // corrections de MIN et les présente à ses médiateurs (#2105, ex-lecture seule #1951).
-export async function verifierDroitsLieu(lieuId: string, options: Options): Promise<VerificationDroitsLieu> {
+//
+// L'identifiant reçu est refusé s'il n'est pas un entier décimal canonique, et le garde renvoie
+// l'identifiant du lieu contrôlé : l'action doit écrire sur celui-là. Sinon une même chaîne peut
+// désigner deux lieux, `1e2` étant lu 1 par parseInt et 100 par Number (#2427).
+export async function verifierDroitsLieu(identifiant: string, options: Options): Promise<VerificationDroitsLieu> {
+  if (!estUnIdentifiantDeLieu(identifiant)) {
+    return refus('Identifiant de lieu invalide')
+  }
+  const lieuId = Number(identifiant)
+
   const utilisateurId = await getSessionUtilisateurId()
 
   if (options.reserveAuxBetaTesteurs) {
@@ -31,7 +41,7 @@ export async function verifierDroitsLieu(lieuId: string, options: Options): Prom
 
   const utilisateur = await new PrismaUtilisateurRepository(prisma.utilisateurRecord).get(utilisateurId)
 
-  const lieu = await new PrismaRecupererLieuDetailsLoader().recuperer(lieuId)
+  const lieu = await new PrismaRecupererLieuDetailsLoader().recuperer(String(lieuId))
   if ('type' in lieu) {
     return refus('Lieu non trouvé')
   }
@@ -41,8 +51,8 @@ export async function verifierDroitsLieu(lieuId: string, options: Options): Prom
     {
       codeDepartement: lieu.codeDepartement,
       codeRegion: lieu.codeRegion,
-      estDansLePerimetreDuGroupement: await estLieuDuPerimetreDuGroupement(utilisateur, Number(lieuId)),
-      estDeLaStructureDuDemandeur: await estLieuDeLaStructureDuDemandeur(utilisateur, Number(lieuId)),
+      estDansLePerimetreDuGroupement: await estLieuDuPerimetreDuGroupement(utilisateur, lieuId),
+      estDeLaStructureDuDemandeur: await estLieuDeLaStructureDuDemandeur(utilisateur, lieuId),
     },
     await departementsCoportesParLeDemandeur(utilisateur)
   )
@@ -50,7 +60,7 @@ export async function verifierDroitsLieu(lieuId: string, options: Options): Prom
     return refus(`Vous n'avez pas les droits pour ${options.action} ce lieu`)
   }
 
-  return { lieu, statut: 'ok' }
+  return { lieu, lieuId: String(lieuId), statut: 'ok' }
 }
 
 // Départements des gouvernances dont la structure du DEMANDEUR est co-porteuse (membre confirmé) :
@@ -91,7 +101,8 @@ export async function estLieuDuPerimetreDuGroupement(utilisateur: Utilisateur, l
 }
 
 type VerificationDroitsLieu =
-  Readonly<{ lieu: LieuDetailsReadModel; statut: 'ok' }> | Readonly<{ message: string; statut: 'refus' }>
+  | Readonly<{ lieu: LieuDetailsReadModel; lieuId: string; statut: 'ok' }>
+  | Readonly<{ message: string; statut: 'refus' }>
 
 type Options = Readonly<{
   action: 'modifier' | 'supprimer'
