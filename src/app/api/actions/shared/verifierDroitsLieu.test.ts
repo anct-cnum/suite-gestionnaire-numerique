@@ -11,6 +11,42 @@ import { PrismaUtilisateurRepository } from '@/gateways/PrismaUtilisateurReposit
 import { lieuDetailsReadModelFactory, utilisateurReadModelFactory } from '@/use-cases/testHelper'
 
 describe('vérifier les droits sur un lieu d’inclusion (helper des actions)', () => {
+  // #2427 : `1e2` était contrôlé comme le lieu 1 (parseInt) puis écrit sur le lieu 100 (Number).
+  it.each(['1e2', '12.5e1', '0x64', ' 42'])(
+    'refuse l’identifiant non canonique « %s » avant toute lecture',
+    async (identifiant) => {
+      // GIVEN
+      vi.spyOn(ssoGateway, 'getSessionUtilisateurId')
+      vi.spyOn(PrismaRecupererLieuDetailsLoader.prototype, 'recuperer')
+
+      // WHEN
+      const verification = await verifierDroitsLieu(identifiant, { action: 'modifier', reserveAuxBetaTesteurs: false })
+
+      // THEN
+      expect(verification).toStrictEqual({ message: 'Identifiant de lieu invalide', statut: 'refus' })
+      expect(ssoGateway.getSessionUtilisateurId).not.toHaveBeenCalled()
+      expect(PrismaRecupererLieuDetailsLoader.prototype.recuperer).not.toHaveBeenCalled()
+    }
+  )
+
+  it('contrôle et renvoie le même identifiant de lieu', async () => {
+    // GIVEN
+    vi.spyOn(ssoGateway, 'getSessionUtilisateurId').mockResolvedValueOnce(1)
+    vi.spyOn(PrismaUtilisateurRepository.prototype, 'get').mockResolvedValueOnce(
+      utilisateurFactory({ codeOrganisation: '75', role: 'Gestionnaire département' })
+    )
+    vi.spyOn(PrismaRecupererLieuDetailsLoader.prototype, 'recuperer').mockResolvedValueOnce(
+      lieuDetailsReadModelFactory({ codeDepartement: '75' })
+    )
+
+    // WHEN
+    const verification = await verifierDroitsLieu('100', { action: 'modifier', reserveAuxBetaTesteurs: false })
+
+    // THEN
+    expect(PrismaRecupererLieuDetailsLoader.prototype.recuperer).toHaveBeenCalledWith('100')
+    expect(verification).toMatchObject({ lieuId: '100', statut: 'ok' })
+  })
+
   it('autorise un administrateur et renvoie le lieu chargé', async () => {
     // GIVEN
     vi.spyOn(ssoGateway, 'getSessionUtilisateurId').mockResolvedValueOnce(1)
@@ -24,7 +60,7 @@ describe('vérifier les droits sur un lieu d’inclusion (helper des actions)', 
     const verification = await verifierDroitsLieu('42', { action: 'modifier', reserveAuxBetaTesteurs: false })
 
     // THEN
-    expect(verification).toStrictEqual({ lieu, statut: 'ok' })
+    expect(verification).toStrictEqual({ lieu, lieuId: '42', statut: 'ok' })
   })
 
   it('ne consulte pas le flag bêta quand l’action n’y est pas réservée', async () => {
@@ -84,7 +120,7 @@ describe('vérifier les droits sur un lieu d’inclusion (helper des actions)', 
     const verification = await verifierDroitsLieu('42', { action: 'supprimer', reserveAuxBetaTesteurs: true })
 
     // THEN
-    expect(verification).toStrictEqual({ lieu, statut: 'ok' })
+    expect(verification).toStrictEqual({ lieu, lieuId: '42', statut: 'ok' })
   })
 
   // Le périmètre, lui, continue de refuser : ouvrir la porte bêta ne donne pas de droits
@@ -143,7 +179,7 @@ describe('vérifier les droits sur un lieu d’inclusion (helper des actions)', 
     const verification = await verifierDroitsLieu('42', { action: 'supprimer', reserveAuxBetaTesteurs: false })
 
     // THEN
-    expect(verification).toStrictEqual({ lieu, statut: 'ok' })
+    expect(verification).toStrictEqual({ lieu, lieuId: '42', statut: 'ok' })
   })
 
   it('applique à un lieu géré dans la Coop les droits du rôle, comme à tout lieu (#2105)', async () => {

@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
+import { identifiantDeLieuValidator } from './shared/identifiantDeLieu'
 import { avecJournalisationMin } from './shared/journalisation'
 import { verifierDroitsLieu } from './shared/verifierDroitsLieu'
 import { PrismaLieuInclusionRepository } from '@/gateways/PrismaLieuInclusionRepository'
@@ -21,7 +22,10 @@ export async function modifierLieuInclusionVisibiliteCartographieAction(
       }
 
       // Vérification des droits (session, [bêta], lieu, rôle)
-      const droits = await verifierDroitsLieu(actionParams.lieuId, { action: 'modifier', reserveAuxBetaTesteurs: true })
+      const droits = await verifierDroitsLieu(validationResult.data.lieuId, {
+        action: 'modifier',
+        reserveAuxBetaTesteurs: true,
+      })
       if (droits.statut === 'refus') {
         return [droits.message]
       }
@@ -31,7 +35,7 @@ export async function modifierLieuInclusionVisibiliteCartographieAction(
         new PrismaLieuInclusionRepository(),
         new Date()
       ).handle({
-        lieuId: actionParams.lieuId,
+        lieuId: droits.lieuId,
         visiblePourCartographie: actionParams.visiblePourCartographie,
       })
 
@@ -51,7 +55,7 @@ type ActionParams = Readonly<{
 }>
 
 const validator = z.object({
-  lieuId: z.string().min(1, { message: "L'identifiant du lieu doit être renseigné" }),
+  lieuId: identifiantDeLieuValidator("L'identifiant du lieu doit être renseigné"),
   path: z.string().min(1, { message: 'Le chemin doit être renseigné' }),
   visiblePourCartographie: z.boolean(),
 })

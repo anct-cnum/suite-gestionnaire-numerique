@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
+import { identifiantDeLieuValidator } from './shared/identifiantDeLieu'
 import { avecJournalisationMin } from './shared/journalisation'
 import { verifierDroitsLieu } from './shared/verifierDroitsLieu'
 import { PrismaLieuInclusionRepository } from '@/gateways/PrismaLieuInclusionRepository'
@@ -27,7 +28,7 @@ export async function supprimerUnLieuInclusionAction(actionParams: ActionParams)
       }
 
       const result = await new SupprimerUnLieuInclusion(new PrismaLieuInclusionRepository(), new Date()).handle({
-        lieuId: validationResult.data.lieuId,
+        lieuId: droits.lieuId,
       })
 
       revalidatePath(validationResult.data.path)
@@ -44,6 +45,6 @@ type ActionParams = Readonly<{
 }>
 
 const validator = z.object({
-  lieuId: z.string().min(1, { message: "L'identifiant du lieu doit être renseigné" }),
+  lieuId: identifiantDeLieuValidator("L'identifiant du lieu doit être renseigné"),
   path: z.string().min(1, { message: 'Le chemin doit être renseigné' }),
 })

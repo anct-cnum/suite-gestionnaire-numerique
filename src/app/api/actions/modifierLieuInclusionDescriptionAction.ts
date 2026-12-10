@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
+import { identifiantDeLieuValidator } from './shared/identifiantDeLieu'
 import { avecJournalisationMin } from './shared/journalisation'
 import {
   horairesDuStandard,
@@ -29,7 +30,7 @@ export async function modifierLieuInclusionDescriptionAction(
       }
 
       // Vérification des droits (session, [bêta], lieu, rôle)
-      const droits = await verifierDroitsLieu(actionParams.structureId, {
+      const droits = await verifierDroitsLieu(validationResult.data.structureId, {
         action: 'modifier',
         reserveAuxBetaTesteurs: false,
       })
@@ -45,7 +46,7 @@ export async function modifierLieuInclusionDescriptionAction(
           presentationDetail: validationResult.data.presentationDetail,
           presentationResume: validationResult.data.presentationResume,
           priseRdvUrl: validationResult.data.priseRdvUrl,
-          structureId: validationResult.data.structureId,
+          structureId: droits.lieuId,
           typologie: validationResult.data.typologie,
           websiteUrl: validationResult.data.websiteUrl,
         }
@@ -79,7 +80,7 @@ const validator = z.object({
   presentationDetail: presentationDetailDuStandard,
   presentationResume: presentationResumeDuStandard,
   priseRdvUrl: urlDuStandard,
-  structureId: z.string().min(1, { message: "L'identifiant de la structure doit être renseigné" }),
+  structureId: identifiantDeLieuValidator("L'identifiant de la structure doit être renseigné"),
   typologie: z
     .string()
     .optional()
