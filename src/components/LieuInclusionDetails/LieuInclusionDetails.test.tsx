@@ -324,6 +324,60 @@ describe('modification des informations générales d’un lieu', () => {
     expect(notification.textContent).toBe('Erreur : un problème technique est survenu, veuillez réessayer plus tard.')
     expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeEnabled()
   })
+
+  it('quand un lieu fixe et itinérant change son lien de prise de rendez-vous, alors l’itinérance part avec les libellés du référentiel (#2424)', async () => {
+    // GIVEN
+    vi.spyOn(notification, 'Notification').mockImplementation(() => undefined)
+    const modifierLieuInclusionInformationsPratiquesAction = vi
+      .fn<() => Promise<ReadonlyArray<string>>>()
+      .mockResolvedValue(['OK'])
+    renderComponent(
+      <LieuInclusionDetailsAccueilInformationsPratique
+        data={{
+          ...createDefaultLieuAccueilPublicData(),
+          horaires: 'Mo-Fr 09:00-17:00',
+          itinerance: ['Fixe', 'Itinérant'],
+        }}
+        peutModifier={true}
+      />,
+      { modifierLieuInclusionInformationsPratiquesAction }
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Modifier' }))
+    await userEvent.type(screen.getByPlaceholderText('https://exemple.fr/rdv'), 'https://rdv.exemple.fr/lieu')
+
+    // WHEN
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+    // THEN
+    expect(modifierLieuInclusionInformationsPratiquesAction).toHaveBeenCalledWith(
+      expect.objectContaining({ itinerance: 'Fixe,Itinérant', priseRdvUrl: 'https://rdv.exemple.fr/lieu' })
+    )
+  })
+
+  it('quand un lieu est seulement fixe, alors la case itinérance est décochée et le lieu reste fixe à l’enregistrement (#2424)', async () => {
+    // GIVEN
+    vi.spyOn(notification, 'Notification').mockImplementation(() => undefined)
+    const modifierLieuInclusionInformationsPratiquesAction = vi
+      .fn<() => Promise<ReadonlyArray<string>>>()
+      .mockResolvedValue(['OK'])
+    renderComponent(
+      <LieuInclusionDetailsAccueilInformationsPratique
+        data={{ ...createDefaultLieuAccueilPublicData(), horaires: 'Mo-Fr 09:00-17:00', itinerance: ['Fixe'] }}
+        peutModifier={true}
+      />,
+      { modifierLieuInclusionInformationsPratiquesAction }
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Modifier' }))
+    expect(screen.getByRole('checkbox', { name: 'Le lieu propose des services en itinérance' })).not.toBeChecked()
+
+    // WHEN
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+    // THEN
+    expect(modifierLieuInclusionInformationsPratiquesAction).toHaveBeenCalledWith(
+      expect.objectContaining({ itinerance: 'Fixe' })
+    )
+  })
 })
 
 // Formulaire des informations générales ouvert, avec une autocomplétion qui propose deux adresses.
