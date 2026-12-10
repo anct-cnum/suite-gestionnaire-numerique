@@ -21,8 +21,8 @@ export default function LieuInclusionDetailsAccueilInformationsPratique(props: P
   // Extraire l'ID de structure depuis l'URL (/lieu/[id])
   const structureId = pathname.split('/').pop() ?? ''
 
-  // itinerance est un tableau, on vérifie s'il n'est pas vide pour l'affichage
-  const isItinerant = itinerance !== undefined && itinerance.length > 0
+  // Un lieu peut être à la fois « Fixe » et « Itinérant » : la case ne porte que l'itinérance (#2424)
+  const isItinerant = itinerance?.includes(ITINERANT) ?? false
 
   async function handleSubmit(event: SyntheticEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
@@ -31,7 +31,7 @@ export default function LieuInclusionDetailsAccueilInformationsPratique(props: P
     const websiteUrlValue = form.get('websiteUrl') as string
     const priseRdvUrlValue = form.get('priseRdvUrl') as string
     const horairesValue = transformHoraires(form)
-    const itineranceValue = form.get('itinerance') === 'on' ? 'itinérant' : ''
+    const itineranceValue = itineranceAEnregistrer(itinerance, form.get('itinerance') === 'on')
 
     setIsDisabled(true)
 
@@ -177,6 +177,16 @@ function UrlDisplay(props: UrlDisplayProps): ReactElement {
       {url}
     </a>
   )
+}
+
+// Libellés du référentiel des lieux de médiation numérique, seuls acceptés à l'enregistrement.
+const FIXE = 'Fixe'
+const ITINERANT = 'Itinérant'
+
+// La case ne pilote que « Itinérant » : un lieu « Fixe » le reste, coché ou non.
+function itineranceAEnregistrer(itineranceActuelle: ReadonlyArray<string> | undefined, itinerant: boolean): string {
+  const fixe = itineranceActuelle?.includes(FIXE) ?? false
+  return [...(fixe ? [FIXE] : []), ...(itinerant ? [ITINERANT] : [])].join(',')
 }
 
 type UrlDisplayProps = Readonly<{
