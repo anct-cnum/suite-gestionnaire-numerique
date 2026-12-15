@@ -37,7 +37,8 @@ export function resultatsPresenter(readModel: ResultatsReadModel): ResultatsView
     },
     introduction: `${campagne.nom}, collecte commencée le ${dateLongue(campagne.ouverture)}.`,
     lienCampagne: `/mesure-impact/${campagne.identifiantPublic}`,
-    lienCsv: lienDuCsv(campagne.identifiantPublic, filtres),
+    lienCsv: lienDuCsv(campagne.identifiantPublic, 'csv', filtres),
+    lienCsvDesReponses: lienDuCsv(campagne.identifiantPublic, 'reponses/csv', filtres),
     onglets: ONGLETS.map(({ id, libelle }) => ({
       id,
       libelle,
@@ -108,6 +109,7 @@ export type ResultatsViewModel = Readonly<{
   lienCampagne: string
   // Export des résultats affichés : mêmes filtres
   lienCsv: string
+  lienCsvDesReponses: string
   onglets: ReadonlyArray<Readonly<{ id: Partie; libelle: string; questions: ReadonlyArray<QuestionViewModel> }>>
   titre: string
   titreFilAriane: string
@@ -179,10 +181,11 @@ function baseDeLaRepartition(question: Extract<ResultatQuestion, { type: 'repart
   return `Base : ${repondants(question.base)}${condition}${multiple}`
 }
 
-function lienDuCsv(identifiantPublic: string, filtres: ResultatsReadModel['filtres']): string {
+// Export agrégé (`csv`) ou une ligne par répondant (`reponses/csv`), avec les filtres de la page
+function lienDuCsv(identifiantPublic: string, chemin: string, filtres: ResultatsReadModel['filtres']): string {
   const parametres = new URLSearchParams(filtresEnParametres(filtres).map(([nom, valeur]) => [nom, valeur]))
   const recherche = parametres.size === 0 ? '' : `?${parametres.toString()}`
-  return `/mesure-impact/${identifiantPublic}/resultats/csv${recherche}`
+  return `/mesure-impact/${identifiantPublic}/resultats/${chemin}${recherche}`
 }
 
 function libelleDuNiveau(niveau: string, index: number, nombre: number, poles: Poles): string {

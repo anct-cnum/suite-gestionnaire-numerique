@@ -44,6 +44,16 @@ describe('résultats d’une campagne de mesure d’impact', () => {
     expect(lien).toHaveAttribute('download')
   })
 
+  it('propose de télécharger en CSV les réponses, une ligne par personne, avec les filtres', () => {
+    // WHEN
+    render(<Resultats viewModel={viewModel} />)
+
+    // THEN
+    const lien = screen.getByRole('link', { name: 'Télécharger les réponses, une ligne par personne CSV' })
+    expect(lien).toHaveAttribute('href', '/mesure-impact/sicoval/resultats/reponses/csv?canal=papier')
+    expect(lien).toHaveAttribute('download')
+  })
+
   it('range les questions dans des onglets, le bilan ouvert par défaut', () => {
     // WHEN
     render(<Resultats viewModel={viewModel} />)
@@ -117,6 +127,7 @@ const viewModel: ResultatsViewModel = {
   introduction: 'Pilote, collecte commencée le 16 novembre 2026.',
   lienCampagne: '/mesure-impact/sicoval',
   lienCsv: '/mesure-impact/sicoval/resultats/csv?canal=papier',
+  lienCsvDesReponses: '/mesure-impact/sicoval/resultats/reponses/csv?canal=papier',
   onglets: [
     {
       id: 'bilan',
