@@ -1,5 +1,6 @@
 /* eslint-disable import/no-restricted-paths */
 // Stryker disable all
+import { redirect } from 'next/navigation'
 import NextAuth, { getServerSession, NextAuthOptions, Session } from 'next-auth'
 import { JWT } from 'next-auth/jwt'
 import { OAuthConfig } from 'next-auth/providers'
@@ -110,8 +111,11 @@ export async function getSession(): Promise<{ user: Profile } | null> {
 }
 
 export async function getSessionUtilisateurId(): Promise<number> {
-  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-  const sub = (await getSession())!.user.sub
+  const session = await getSession()
+  if (session === null) {
+    redirect('/connexion')
+  }
+  const sub = session.user.sub
   const utilisateur = await prisma.utilisateurRecord.findUnique({
     select: { id: true, isBetaTesteur: true, role: true },
     where: { isSupprime: false, ssoId: sub },
