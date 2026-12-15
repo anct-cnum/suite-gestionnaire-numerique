@@ -441,3 +441,23 @@ min/
     ├── subventions_exemple.csv      # Données d'exemple
     └── README.md          # Cette documentation
 ```
+
+---
+
+## Tests de mutation sur les lignes modifiées
+
+`mutation-fichiers-modifies.sh` lance Stryker sur les seules lignes ajoutées ou modifiées par rapport à une branche de base. C'est ce que fait le job `mutation` de la CI à chaque push de branche (#2439), à titre informatif : le score s'affiche dans le récapitulatif du job et le rapport HTML est un artefact, sans faire échouer la CI.
+
+```bash
+# Périmètre backend (domain, use-cases, gateways, actions…) ou frontend (components, presenters)
+pnpm test:mutation:modifies backend
+pnpm test:mutation:modifies frontend origin/main
+```
+
+- Les fichiers retenus suivent le périmètre `mutate` de `stryker-<perimetre>.conf.json` ; le backend exige la base de test (port 5434).
+- Un fichier dont le chemin contient un segment dynamique Next.js (`[id]`) est muté en entier : Stryker ne sait pas combiner une plage de lignes avec un tel chemin.
+- Le mode incrémental réutilise les résultats précédents (`reports/stryker-incremental-<perimetre>.json`, mis en cache en CI).
+- En local, la concurrence est limitée à 50 % des cœurs ; `STRYKER_CONCURRENCY=4` pour la fixer.
+- Rapports : `reports/mutation/mutation-<perimetre>.html` et `.json`.
+
+Campagne complète (long) : `pnpm test:mutation:backend` / `pnpm test:mutation:frontend`.

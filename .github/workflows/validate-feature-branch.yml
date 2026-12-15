@@ -72,3 +72,51 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm dotenv:test -- pnpm prisma:migrate
       - run: pnpm dotenv:test -- vitest run --coverage
+
+  # Informatif : le score figure dans le récapitulatif du job, sans faire échouer la CI (#2439)
+  mutation:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        perimetre: [backend, frontend]
+    services:
+      postgres:
+        image: postgis/postgis:16-3.5-alpine
+        env:
+          POSTGRES_USER: min
+          POSTGRES_PASSWORD: min
+          POSTGRES_DB: min
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U min"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - run: pnpm dotenv:test -- pnpm prisma:migrate
+      # Rapport incrémental du push précédent sur la branche : seuls les mutants touchés depuis sont retestés
+      - uses: actions/cache/restore@v4
+        with:
+          path: reports/stryker-incremental-${{ matrix.perimetre }}.json
+          key: mutation-${{ matrix.perimetre }}-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: mutation-${{ matrix.perimetre }}-${{ github.ref_name }}-
+      - run: pnpm test:mutation:modifies ${{ matrix.perimetre }} origin/main
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: reports/stryker-incremental-${{ matrix.perimetre }}.json
+          key: mutation-${{ matrix.perimetre }}-${{ github.ref_name }}-${{ github.sha }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutation-${{ matrix.perimetre }}
+          path: reports/mutation/
+          if-no-files-found: ignore

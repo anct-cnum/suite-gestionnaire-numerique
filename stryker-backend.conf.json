@@ -9,15 +9,15 @@
     "reports",
     "seeds",
     "src/app/api/sentry/route.ts",
-    "src/components",
-    "src/presenters",
     "src/instrumentation.ts",
     "pnpm-lock.yaml"
   ],
   "ignoreStatic": true,
+  "jsonReporter": { "fileName": "reports/mutation/mutation-backend.json" },
   "logLevel": "info",
-  "mutate": ["src/**/*.ts", "!src/**/*.test.ts"],
+  "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/components/**", "!src/presenters/**"],
   "packageManager": "pnpm",
-  "reporters": ["html", "progress"],
+  "plugins": ["@stryker-mutator/typescript-checker", "@stryker-mutator/vitest-runner"],
+  "reporters": ["html", "json", "progress"],
   "testRunner": "vitest"
 }
