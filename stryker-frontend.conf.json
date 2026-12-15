@@ -20,10 +20,14 @@
     "pnpm-lock.yaml"
   ],
   "ignoreStatic": true,
+  "jsonReporter": { "fileName": "reports/mutation/mutation-frontend.json" },
   "logLevel": "info",
   "mutate": [
+    "src/components/**/*.ts",
     "src/components/**/*.tsx",
     "src/presenters/**/*.ts",
+    "!src/components/coop/**",
+    "!src/components/**/*.test.ts",
     "!src/components/**/*.test.tsx",
     "!src/presenters/**/*.test.ts"
   ],
@@ -31,6 +35,7 @@
     "excludedMutations": ["StringLiteral"]
   },
   "packageManager": "pnpm",
-  "reporters": ["html", "progress"],
+  "plugins": ["@stryker-mutator/typescript-checker", "@stryker-mutator/vitest-runner"],
+  "reporters": ["html", "json", "progress"],
   "testRunner": "vitest"
 }

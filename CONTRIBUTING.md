@@ -257,6 +257,7 @@ Se referer a [cette discussion](https://github.com/anct-cnum/suite-gestionnaire-
 ### Stryker
 
 - Tests de mutation pour renforcer la robustesse des tests
+- En CI, sur les lignes modifiées de chaque push de branche (informatif) : voir [scripts/README.md](scripts/README.md#tests-de-mutation-sur-les-lignes-modifiées)
 
 ## Pro Connect
 
