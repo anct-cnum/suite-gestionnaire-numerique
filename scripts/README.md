@@ -454,7 +454,7 @@ pnpm test:mutation:modifies backend
 pnpm test:mutation:modifies frontend origin/main
 ```
 
-- Les fichiers retenus suivent le périmètre `mutate` de `stryker-<perimetre>.conf.json` ; le backend exige la base de test (port 5434).
+- Les fichiers retenus suivent le périmètre `mutate` de `stryker-<perimetre>.conf.json` ; le backend exige la base de test (port 5434). Le code importé de la Coop (`src/components/coop/`) est exclu.
 - Un fichier dont le chemin contient un segment dynamique Next.js (`[id]`) est muté en entier : Stryker ne sait pas combiner une plage de lignes avec un tel chemin.
 - Le mode incrémental réutilise les résultats précédents (`reports/stryker-incremental-<perimetre>.json`, mis en cache en CI).
 - En local, la concurrence est limitée à 50 % des cœurs ; `STRYKER_CONCURRENCY=4` pour la fixer.

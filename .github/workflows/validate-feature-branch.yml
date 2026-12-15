@@ -110,7 +110,7 @@ jobs:
           restore-keys: mutation-${{ matrix.perimetre }}-${{ github.ref_name }}-
       - run: pnpm test:mutation:modifies ${{ matrix.perimetre }} origin/main
       - uses: actions/cache/save@v4
-        if: always()
+        if: always() && hashFiles(format('reports/stryker-incremental-{0}.json', matrix.perimetre)) != ''
         with:
           path: reports/stryker-incremental-${{ matrix.perimetre }}.json
           key: mutation-${{ matrix.perimetre }}-${{ github.ref_name }}-${{ github.sha }}

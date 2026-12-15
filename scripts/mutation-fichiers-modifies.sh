@@ -21,7 +21,7 @@ case "$PERIMETRE" in
     ;;
   frontend)
     INCLURE='^src/components/.*\.tsx?$|^src/presenters/.*\.ts$'
-    EXCLURE='\.test\.tsx?$|\.stories\.tsx$|^src/components/(Accessibilite|MentionsLegales)/'
+    EXCLURE='\.test\.tsx?$|\.stories\.tsx$|^src/components/(Accessibilite|MentionsLegales|coop)/'
     ;;
   *)
     echo "Usage: $0 <backend|frontend> [base]" >&2
