@@ -2,8 +2,10 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ReactElement, useEffect, useId, useMemo, useState } from 'react'
+import { ReactElement, useEffect, useId, useMemo, useRef, useState } from 'react'
 
+import AjouterUneStructureAuReseau from './AjouterUneStructureAuReseau'
+import DetacherUneStructureDuReseau, { IssueDuDetachement } from './DetacherUneStructureDuReseau'
 import ListeStructuresFiltre from './ListeStructuresFiltre'
 import BarreRecherche from '../shared/BarreRecherche/BarreRecherche'
 import Drawer from '../shared/Drawer/Drawer'
@@ -32,6 +34,7 @@ import {
 export default function ListeStructures({
   estScopeNational,
   libelleTerritoireRestreint,
+  reseau,
   searchParams,
   utilisateurRole,
   viewModel,
@@ -42,6 +45,21 @@ export default function ListeStructures({
   const [isFilterLoading, setIsFilterLoading] = useState(false)
   const drawerId = 'drawerFiltreStructures'
   const labelId = useId()
+  // Espace d'un grand réseau (#2442, #2444) : ajout d'une structure et détachement
+  const drawerAjoutId = 'drawer-ajouter-structure-reseau'
+  const drawerAjoutLabelId = useId()
+  const drawerAjout = useRef<HTMLDialogElement>(null)
+  const champDeRecherche = useRef<HTMLInputElement>(null)
+  const [isAjoutOuvert, setIsAjoutOuvert] = useState(false)
+  // Change à chaque ouverture : le drawer repart vide, la saisie précédente est perdue (#2442, RG11)
+  const [ouvertureAjout, setOuvertureAjout] = useState(0)
+  const modaleDetacherId = 'modale-detacher-structure-reseau'
+  const [structureADetacher, setStructureADetacher] = useState<null | StructureListeViewModel>(null)
+  const [isDetachementOuvert, setIsDetachementOuvert] = useState(false)
+  const boutonsDetacher = useRef(new Map<number, HTMLButtonElement>())
+  const titre = useRef<HTMLHeadingElement>(null)
+  // Focus à replacer une fois la ligne retirée de la liste (#2444) : bouton « Détacher » d'une ligne voisine, ou titre
+  const focusApresRetrait = useRef<null | Readonly<{ cible: null | number; structureRetiree: number }>>(null)
 
   const normalizedSearchParams = useMemo(
     () => (searchParams instanceof URLSearchParams ? searchParams : new URLSearchParams(searchParams)),
@@ -52,6 +70,40 @@ export default function ListeStructures({
   useEffect(() => {
     setIsFilterLoading(false)
   }, [viewModel])
+
+  useEffect(() => {
+    const retrait = focusApresRetrait.current
+    if (retrait === null || 'type' in viewModel) {
+      return
+    }
+    if (viewModel.structures.some((structure) => structure.id === retrait.structureRetiree)) {
+      return
+    }
+    focusApresRetrait.current = null
+    const bouton = retrait.cible === null ? undefined : boutonsDetacher.current.get(retrait.cible)
+    if (bouton === undefined) {
+      titre.current?.focus()
+    } else {
+      bouton.focus()
+    }
+  }, [viewModel])
+
+  // À l'ouverture du drawer d'ajout, le focus va dans le champ de recherche (#2442), une fois le drawer affiché
+  useEffect(() => {
+    const drawer = drawerAjout.current
+    if (drawer === null) {
+      return undefined
+    }
+    function focaliserLeChamp(): void {
+      requestAnimationFrame(() => {
+        champDeRecherche.current?.focus()
+      })
+    }
+    drawer.addEventListener('dsfr.disclose', focaliserLeChamp)
+    return (): void => {
+      drawer.removeEventListener('dsfr.disclose', focaliserLeChamp)
+    }
+  }, [])
 
   if ('type' in viewModel) {
     return (
@@ -117,18 +169,72 @@ export default function ListeStructures({
     router.push(query === '' ? '/liste-structures' : `/liste-structures?${query}`)
   }
 
+  function ouvrirAjout(): void {
+    setOuvertureAjout((ouverture) => ouverture + 1)
+    setIsAjoutOuvert(true)
+  }
+
+  function terminerAjout(nom: string): void {
+    window.dsfr(drawerAjout.current).modal.conceal()
+    setIsAjoutOuvert(false)
+    Notification('success', { description: 'a été ajoutée à votre réseau.', title: `${nom} ` })
+    router.refresh()
+  }
+
+  function ouvrirDetachement(structure: StructureListeViewModel): void {
+    setStructureADetacher(structure)
+    setIsDetachementOuvert(true)
+  }
+
+  function terminerDetachement(issue: IssueDuDetachement, structures: ReadonlyArray<StructureListeViewModel>): void {
+    setIsDetachementOuvert(false)
+    if (issue.statut === 'refusee' || structureADetacher === null) {
+      // Ex. structure déjà détachée par un autre gestionnaire : la liste montre l'état réel (#2444, RG10)
+      Notification('error', { description: issue.statut === 'refusee' ? issue.message : '', title: 'Erreur : ' })
+      router.refresh()
+      return
+    }
+    Notification('success', { description: 'a été retirée de votre réseau.', title: `${structureADetacher.nom} ` })
+    focusApresRetrait.current = {
+      cible: idDeLaVoisine(structures, structureADetacher.id),
+      structureRetiree: structureADetacher.id,
+    }
+    const page = Number(normalizedSearchParams.get('page') ?? '1')
+    // Dernière structure de la page : la page précédente s'affiche (#2444, RG8)
+    if (structures.length === 1 && page > 1) {
+      const params = new URLSearchParams(normalizedSearchParams)
+      params.set('page', String(page - 1))
+      naviguer(params)
+    } else {
+      router.refresh()
+    }
+  }
+
   return (
     <>
       <div className="fr-grid-row fr-grid-row--middle fr-mt-5w fr-mb-3w">
         <div className="fr-col-auto">
-          <PageTitle margin="fr-m-0">
+          <PageTitle margin="fr-m-0" ref={titre}>
             <TitleIcon icon="building-line" />
-            Structures
+            {reseau === undefined ? 'Structures' : 'Structures de mon réseau'}
           </PageTitle>
         </div>
         <div className="fr-col-auto fr-ml-auto">
           {/* Groupe aligné à droite : le DSFR impose inline-reverse et l'ordre DOM inversé (Filtrer avant Exporter) */}
           <ul className="fr-btns-group fr-btns-group--inline-sm fr-btns-group--inline-reverse fr-btns-group--right fr-btns-group--icon-left fr-my-0 fr-ml-0 fr-mr-n1w">
+            {reseau === undefined ? null : (
+              <li>
+                <button
+                  aria-controls={drawerAjoutId}
+                  className="fr-btn"
+                  data-fr-opened="false"
+                  onClick={ouvrirAjout}
+                  type="button"
+                >
+                  Ajouter une structure
+                </button>
+              </li>
+            )}
             <li>
               <button
                 aria-controls={drawerId}
@@ -227,7 +333,13 @@ export default function ListeStructures({
             textAlign: 'center',
           }}
         >
-          <p className="fr-text--md fr-text--bold fr-mb-0">Aucune structure ne correspond à votre recherche.</p>
+          <p className="fr-text--md fr-text--bold fr-mb-0">
+            {reseau !== undefined &&
+            filtresActifs.length === 0 &&
+            (normalizedSearchParams.get('recherche') ?? '') === ''
+              ? 'Aucune structure dans votre réseau.'
+              : 'Aucune structure ne correspond à votre recherche.'}
+          </p>
         </div>
       ) : (
         <Table
@@ -244,7 +356,33 @@ export default function ListeStructures({
           titre="Structures"
         >
           {viewModel.structures.map((structure) => (
-            <StructureRow key={structure.id} structure={structure} />
+            <StructureRow
+              boutonDetacher={
+                reseau === undefined ? null : (
+                  <button
+                    aria-controls={modaleDetacherId}
+                    aria-label={`Détacher ${structure.nom}`}
+                    className="fr-btn fr-btn--secondary fr-btn--sm fr-mr-1w"
+                    data-fr-opened="false"
+                    onClick={() => {
+                      ouvrirDetachement(structure)
+                    }}
+                    ref={(bouton) => {
+                      if (bouton === null) {
+                        boutonsDetacher.current.delete(structure.id)
+                      } else {
+                        boutonsDetacher.current.set(structure.id, bouton)
+                      }
+                    }}
+                    type="button"
+                  >
+                    Détacher
+                  </button>
+                )
+              }
+              key={structure.id}
+              structure={structure}
+            />
           ))}
         </Table>
       )}
@@ -288,8 +426,53 @@ export default function ListeStructures({
           utilisateurRole={utilisateurRole}
         />
       </Drawer>
+
+      {reseau === undefined ? null : (
+        <>
+          <Drawer
+            boutonFermeture="Fermer la fenêtre d’ajout de structure"
+            closeDrawer={() => {
+              setIsAjoutOuvert(false)
+            }}
+            id={drawerAjoutId}
+            isFixedWidth={false}
+            isOpen={isAjoutOuvert}
+            labelId={drawerAjoutLabelId}
+            ref={drawerAjout}
+          >
+            <AjouterUneStructureAuReseau
+              groupementId={reseau.groupementId}
+              key={ouvertureAjout}
+              labelId={drawerAjoutLabelId}
+              onAjoutee={terminerAjout}
+              refChamp={champDeRecherche}
+            />
+          </Drawer>
+          <DetacherUneStructureDuReseau
+            fermer={() => {
+              setIsDetachementOuvert(false)
+            }}
+            groupementId={reseau.groupementId}
+            id={modaleDetacherId}
+            isOpen={isDetachementOuvert}
+            onTermine={(issue) => {
+              terminerDetachement(issue, viewModel.structures)
+            }}
+            structure={structureADetacher}
+          />
+        </>
+      )}
     </>
   )
+}
+
+// Ligne qui prend la place d'une ligne retirée : la suivante, sinon la précédente, sinon aucune.
+function idDeLaVoisine(structures: ReadonlyArray<StructureListeViewModel>, idRetiree: number): null | number {
+  const index = structures.findIndex((structure) => structure.id === idRetiree)
+  if (index + 1 < structures.length) {
+    return structures[index + 1].id
+  }
+  return index > 0 ? structures[index - 1].id : null
 }
 
 function adressePostale(structure: StructureListeViewModel): string {
@@ -328,7 +511,10 @@ function tagConventionConseillerNumerique(convention: ConventionConseillerNumeri
   return null
 }
 
-function StructureRow({ structure }: Readonly<{ structure: StructureListeViewModel }>): ReactElement {
+function StructureRow({
+  boutonDetacher,
+  structure,
+}: Readonly<{ boutonDetacher: null | ReactElement; structure: StructureListeViewModel }>): ReactElement {
   return (
     <tr style={{ height: '4rem' }}>
       <td>
@@ -407,7 +593,8 @@ function StructureRow({ structure }: Readonly<{ structure: StructureListeViewMod
           <span className="fr-badge fr-badge--success fr-badge--no-icon fr-badge--sm">Habilitée</span>
         ) : null}
       </td>
-      <td className="fr-cell--center">
+      <td className="fr-cell--center" style={{ whiteSpace: 'nowrap' }}>
+        {boutonDetacher}
         <Link
           className="fr-btn fr-btn--tertiary fr-btn--sm fr-icon-eye-line"
           href={structure.lienFiche}
@@ -423,6 +610,8 @@ function StructureRow({ structure }: Readonly<{ structure: StructureListeViewMod
 type Props = Readonly<{
   estScopeNational: boolean
   libelleTerritoireRestreint: string
+  // Gestionnaire d'un grand réseau : il ajoute des structures à son réseau et les en détache (#2442, #2444)
+  reseau?: Readonly<{ groupementId: number }>
   searchParams: Array<[string, string]> | URLSearchParams
   utilisateurRole: TypologieRole
   viewModel: ErrorViewModel | ListeStructuresViewModel

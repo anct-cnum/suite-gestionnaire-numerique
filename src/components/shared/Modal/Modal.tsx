@@ -6,7 +6,9 @@ export default function Modal({
   children,
   close,
   concealingBackdrop = true,
+  descriptionId,
   id,
+  intituleFermeture,
   isOpen,
   labelId,
   titre,
@@ -30,6 +32,7 @@ export default function Modal({
 
   return (
     <dialog
+      aria-describedby={descriptionId}
       aria-labelledby={labelId}
       aria-modal="true"
       className={`fr-modal ${isOpen ? 'fr-modal--opened' : ''}`}
@@ -53,9 +56,10 @@ export default function Modal({
                 )}
                 <button
                   aria-controls={id}
+                  aria-label={intituleFermeture}
                   className="fr-btn--close fr-btn"
                   onClick={close}
-                  title="Fermer"
+                  title={intituleFermeture ?? 'Fermer'}
                   type="button"
                 >
                   Fermer
@@ -74,7 +78,11 @@ type Props = PropsWithChildren<
   Readonly<{
     close(): void
     concealingBackdrop?: boolean
+    // Texte de la modale lu après son titre (aria-describedby)
+    descriptionId?: string
     id: string
+    // Intitulé accessible du bouton Fermer, quand « Fermer » seul ne dit pas ce qui est fermé
+    intituleFermeture?: string
     isOpen: boolean
     labelId: string
     titre?: string

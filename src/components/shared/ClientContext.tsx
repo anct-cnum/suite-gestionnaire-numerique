@@ -44,6 +44,7 @@ import { modifierUneNotePriveeAction } from '@/app/api/actions/modifierUneNotePr
 import { previsualiserAdresseAction } from '@/app/api/actions/previsualiserAdresseAction'
 import { rattacherUneStructureAUnReseauAction } from '@/app/api/actions/rattacherUneStructureAUnReseauAction'
 import { rechercherAdressesAction } from '@/app/api/actions/rechercherAdressesAction'
+import { rechercherDesStructuresARattacherAction } from '@/app/api/actions/rechercherDesStructuresARattacherAction'
 import { rechercherLieuxInclusionSimilairesAction } from '@/app/api/actions/rechercherLieuxInclusionSimilairesAction'
 import { rechercherUneEntrepriseAction } from '@/app/api/actions/rechercherUneEntrepriseAction'
 import { reinviterUnUtilisateurAction } from '@/app/api/actions/reinviterUnUtilisateurAction'
@@ -114,6 +115,7 @@ export default function ClientContext({
       previsualiserAdresseAction,
       rattacherUneStructureAUnReseauAction,
       rechercherAdressesAction,
+      rechercherDesStructuresARattacherAction,
       rechercherLieuxInclusionSimilairesAction,
       rechercherUneEntrepriseAction,
       reinviterUnUtilisateurAction,
@@ -185,6 +187,7 @@ export type ClientContextProviderValue = Readonly<{
   previsualiserAdresseAction: typeof previsualiserAdresseAction
   rattacherUneStructureAUnReseauAction: typeof rattacherUneStructureAUnReseauAction
   rechercherAdressesAction: typeof rechercherAdressesAction
+  rechercherDesStructuresARattacherAction: typeof rechercherDesStructuresARattacherAction
   rechercherLieuxInclusionSimilairesAction: typeof rechercherLieuxInclusionSimilairesAction
   rechercherUneEntrepriseAction: typeof rechercherUneEntrepriseAction
   reinviterUnUtilisateurAction: typeof reinviterUnUtilisateurAction
