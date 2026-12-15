@@ -10,7 +10,7 @@ import { PrismaUtilisateurLoader } from './PrismaUtilisateurLoader'
 import { PrismaUtilisateurRepository } from './PrismaUtilisateurRepository'
 import { verifierAccesGroupement } from './shared/accesGroupement'
 import { contexteJournalisationMin } from './shared/contexteJournalisationMin'
-import { reportErreurConnexion } from './shared/sentryErrorReporter'
+import { identifierUtilisateurSentry, reportErreurConnexion } from './shared/sentryErrorReporter'
 import prisma from '../../prisma/prismaClient'
 import { CorrigerNomPrenomSiAbsents } from '@/use-cases/commands/CorrigerNomPrenomSiAbsents'
 import { MettreAJourDateDeDerniereConnexion } from '@/use-cases/commands/MettreAJourDateDeDerniereConnexion'
@@ -123,6 +123,7 @@ export async function getSessionUtilisateurId(): Promise<number> {
   if (!utilisateur) {
     throw new Error('Utilisateur non trouvé')
   }
+  identifierUtilisateurSentry(utilisateur)
   verifierAccesGroupement(utilisateur, contexteJournalisationMin.getStore())
   return utilisateur.id
 }
