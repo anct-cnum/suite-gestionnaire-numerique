@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 
 import { PrismaRattachementReseauRepository } from './PrismaRattachementReseauRepository'
 import { contexteJournalisationMin } from './shared/contexteJournalisationMin'
@@ -17,6 +17,19 @@ const STRUCTURE_SUPPRIMEE = 942_408
 const SSO_ACTEUR = 'test-2442-sso'
 
 describe('rattachements aux réseaux repository', () => {
+  beforeAll(async () => {
+    // Le schéma source est hors Prisma (migration externe) : provisionné pour la base de
+    // test, comme dans journalisationMin.test (l'ordre des fichiers est aléatoire).
+    await prisma.$executeRaw`CREATE SCHEMA IF NOT EXISTS source`
+    await prisma.$executeRaw`CREATE TABLE IF NOT EXISTS source.min__evenements (
+      id BIGSERIAL PRIMARY KEY,
+      run_id TEXT NOT NULL,
+      ingested_at TIMESTAMPTZ DEFAULT now(),
+      source_key TEXT NOT NULL,
+      donnee JSONB NOT NULL
+    )`
+  })
+
   afterEach(async () => {
     const structures = [STRUCTURE, STRUCTURE_SUPPRIMEE]
     await prisma.groupementStructureRecord.deleteMany({ where: { structureAdministrativeId: { in: structures } } })
