@@ -1,9 +1,12 @@
 import { CommandHandler, ResultAsync } from '../CommandHandler'
 
-// Administration des groupements (#2399) : un administrateur rattache une structure à un grand réseau.
+// Un administrateur (#2399) ou le gestionnaire du réseau (#2442) rattache une structure à un grand réseau.
 // Une structure appartient à un réseau au plus (DS-ADR-005 de l'entrepôt). Rattachée à un autre réseau,
 // elle est refusée : il faut d'abord l'en détacher. Détachée, elle est rattachée de nouveau et sa date
 // de détachement est effacée. Le rattachement est marqué « manuel » : l'import ne le modifie jamais.
+// Deux gestionnaires peuvent ajouter la même structure en même temps (#2442, RG12) : le contrôle
+// « rattachée à aucun réseau » est fait par le repository au moment de l'écriture, et le réseau actif
+// n'est relu qu'en cas de refus, pour l'expliquer.
 export class RattacherUneStructureAUnReseau implements CommandHandler<Command, RattacherUneStructureFailure> {
   readonly #repository: RattachementReseauRepository
 
@@ -19,33 +22,27 @@ export class RattacherUneStructureAUnReseau implements CommandHandler<Command, R
       return 'structureIntrouvable'
     }
 
-    const rattachement = await this.#repository.rattachementDe(command.structureId)
-    if (rattachement !== undefined && !rattachement.estDetache) {
-      return rattachement.groupementId === command.groupementId
-        ? 'structureDejaRattachee'
-        : 'structureRattacheeAUnAutreReseau'
+    if (await this.#repository.rattacherSiLibre(command.structureId, command.groupementId)) {
+      return 'OK'
     }
 
-    await this.#repository.rattacher(command.structureId, command.groupementId)
-    return 'OK'
+    return (await this.#repository.reseauActifDe(command.structureId)) === command.groupementId
+      ? 'structureDejaRattachee'
+      : 'structureRattacheeAUnAutreReseau'
   }
 }
 
 export interface RattachementReseauRepository {
-  rattachementDe(structureId: number): Promise<RattachementExistant | undefined>
-  // Crée le rattachement, ou reprend celui d'une structure détachée (date de détachement effacée).
-  rattacher(structureId: number, groupementId: number): Promise<void>
+  // Rattache la structure si, au moment de l'écriture, elle n'appartient à aucun réseau : crée le rattachement,
+  // ou reprend celui d'une structure détachée (date de détachement effacée). Renvoie false sinon, sans rien écrire.
+  rattacherSiLibre(structureId: number, groupementId: number): Promise<boolean>
+  reseauActifDe(structureId: number): Promise<number | undefined>
   structureExiste(structureId: number): Promise<boolean>
   typeDuGroupement(groupementId: number): Promise<TypeGroupement | undefined>
 }
 
 export type RattacherUneStructureFailure =
   'groupementNonReseau' | 'structureDejaRattachee' | 'structureIntrouvable' | 'structureRattacheeAUnAutreReseau'
-
-export type RattachementExistant = Readonly<{
-  estDetache: boolean
-  groupementId: number
-}>
 
 export type TypeGroupement = 'grand_reseau' | 'hub'
 

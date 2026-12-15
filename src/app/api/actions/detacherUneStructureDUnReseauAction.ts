@@ -15,35 +15,39 @@ import {
 import { resoudreContexte } from '@/use-cases/queries/ResoudreContexte'
 
 const MESSAGES_ECHEC: Readonly<Record<DetacherUneStructureFailure, string>> = {
-  rattachementIntrouvable: 'Cette structure n’est pas rattachée à ce réseau',
+  groupementNonReseau: 'Seul un grand réseau peut détacher des structures',
+  rattachementIntrouvable: 'Cette structure n’est plus rattachée à votre réseau.',
 }
 
 export async function detacherUneStructureDUnReseauAction(actionParams: ActionParams): Promise<ReadonlyArray<string>> {
-  return avecJournalisationMin(async () => {
-    const validationResult = validator.safeParse(actionParams)
-    if (validationResult.error) {
-      return validationResult.error.issues.map(({ message }) => message)
-    }
+  return avecJournalisationMin(
+    async () => {
+      const validationResult = validator.safeParse(actionParams)
+      if (validationResult.error) {
+        return validationResult.error.issues.map(({ message }) => message)
+      }
 
-    // Garde : administration des groupements réservée aux administrateurs, comme l'accès à la page.
-    const utilisateur = await new PrismaUtilisateurLoader().findById(await getSessionUtilisateurId())
-    const contexte = await resoudreContexte(utilisateur, new PrismaMembreLoader())
-    if (!contexte.aCesRoles('administrateur_dispositif')) {
-      return ['Action réservée aux administrateurs']
-    }
+      const { groupementId, path, structureId } = validationResult.data
 
-    const { groupementId, path, structureId } = validationResult.data
-    const result = await new DetacherUneStructureDUnReseau(new PrismaRattachementReseauRepository(), new Date()).handle(
-      { groupementId, structureId }
-    )
-    if (result !== 'OK') {
-      return [MESSAGES_ECHEC[result]]
-    }
+      // Garde : l'administrateur (#2399) ou le gestionnaire de ce réseau (#2442 RG12, #2444 RG10) ; le type du réseau
+      // (un hub n'a pas de structures rattachées) est contrôlé par la commande.
+      const utilisateur = await new PrismaUtilisateurLoader().findById(await getSessionUtilisateurId())
+      const contexte = await resoudreContexte(utilisateur, new PrismaMembreLoader())
+      if (!contexte.peutGererLeReseau(groupementId)) {
+        return ['Action réservée au gestionnaire du réseau']
+      }
 
-    revalidatePath(path)
+      const result = await new DetacherUneStructureDUnReseau(
+        new PrismaRattachementReseauRepository(),
+        new Date()
+      ).handle({ groupementId, structureId })
+      // La structure a pu être détachée entre-temps par un autre gestionnaire : la liste est rafraîchie (#2444, RG10).
+      revalidatePath(path)
 
-    return ['OK']
-  })
+      return result === 'OK' ? ['OK'] : [MESSAGES_ECHEC[result]]
+    },
+    { ouverteAuxGroupements: true }
+  )
 }
 
 type ActionParams = Readonly<{

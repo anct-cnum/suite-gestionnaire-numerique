@@ -1,38 +1,54 @@
+import { journaliserTransaction } from './shared/journalisationMin'
+import { Prisma } from '../../prisma/generated/client'
 import prisma from '../../prisma/prismaClient'
 import { DetachementReseauRepository } from '@/use-cases/commands/DetacherUneStructureDUnReseau'
-import {
-  RattachementExistant,
-  RattachementReseauRepository,
-  TypeGroupement,
-} from '@/use-cases/commands/RattacherUneStructureAUnReseau'
+import { RattachementReseauRepository, TypeGroupement } from '@/use-cases/commands/RattacherUneStructureAUnReseau'
 
 // Contrat d'écriture MIN sur main.groupement_structure (table Flyway de l'entrepôt, V202) :
 // rattachements « manuel » et détachements datés. La ligne d'une structure détachée est gardée,
 // pour que l'import ne la rattache pas de nouveau (DS-ADR-005).
+// Deux gestionnaires peuvent agir en même temps sur la même structure (#2442 RG12, #2444 RG10) : chaque écriture
+// est conditionnelle et passe dans une transaction qui verrouille d'abord la ligne de la structure. Le second
+// relit alors l'état laissé par le premier : il n'écrit rien et la journalisation ne lui attribue aucun changement.
 export class PrismaRattachementReseauRepository implements DetachementReseauRepository, RattachementReseauRepository {
   async detacher(structureId: number, groupementId: number, date: Date): Promise<number> {
-    const { count } = await prisma.groupementStructureRecord.updateMany({
-      data: { detacheLe: date },
-      where: { detacheLe: null, groupementId, structureAdministrativeId: structureId },
+    return journaliserTransaction(prisma, async (tx) => {
+      await verrouillerLaLigne(tx, structureId)
+      const { count } = await tx.groupementStructureRecord.updateMany({
+        data: { detacheLe: date },
+        where: { detacheLe: null, groupementId, structureAdministrativeId: structureId },
+      })
+      return count
     })
-
-    return count
   }
 
-  async rattachementDe(structureId: number): Promise<RattachementExistant | undefined> {
-    const record = await prisma.groupementStructureRecord.findUnique({
-      where: { structureAdministrativeId: structureId },
+  async rattacherSiLibre(structureId: number, groupementId: number): Promise<boolean> {
+    return journaliserTransaction(prisma, async (tx) => {
+      await verrouillerLaLigne(tx, structureId)
+      // Aucune ligne : création. Une insertion concurrente l'emporte, celle-ci est ignorée (aucune ligne renvoyée).
+      const crees = await tx.groupementStructureRecord.createManyAndReturn({
+        data: { groupementId, origine: 'manuel', structureAdministrativeId: structureId },
+        skipDuplicates: true,
+      })
+      if (crees.length > 0) {
+        return true
+      }
+      // Ligne existante : reprise seulement si la structure est détachée, c'est-à-dire libre.
+      const { count } = await tx.groupementStructureRecord.updateMany({
+        data: { detacheLe: null, groupementId, origine: 'manuel' },
+        where: { detacheLe: { not: null }, structureAdministrativeId: structureId },
+      })
+      return count === 1
     })
-
-    return record === null ? undefined : { estDetache: record.detacheLe !== null, groupementId: record.groupementId }
   }
 
-  async rattacher(structureId: number, groupementId: number): Promise<void> {
-    await prisma.groupementStructureRecord.upsert({
-      create: { groupementId, origine: 'manuel', structureAdministrativeId: structureId },
-      update: { detacheLe: null, groupementId, origine: 'manuel' },
-      where: { structureAdministrativeId: structureId },
+  async reseauActifDe(structureId: number): Promise<number | undefined> {
+    const record = await prisma.groupementStructureRecord.findFirst({
+      select: { groupementId: true },
+      where: { detacheLe: null, structureAdministrativeId: structureId },
     })
+
+    return record?.groupementId
   }
 
   async structureExiste(structureId: number): Promise<boolean> {
@@ -52,4 +68,10 @@ export class PrismaRattachementReseauRepository implements DetachementReseauRepo
 
     return groupement === null ? undefined : (groupement.type as TypeGroupement)
   }
+}
+
+async function verrouillerLaLigne(tx: Prisma.TransactionClient, structureId: number): Promise<void> {
+  await tx.$queryRaw`
+    SELECT 1 FROM main.groupement_structure WHERE structure_administrative_id = ${structureId} FOR UPDATE
+  `
 }
