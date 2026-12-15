@@ -8,7 +8,7 @@ import { QuestionViewModel, ResultatsViewModel } from '@/presenters/mesure-impac
 // Résultats de la campagne (maquette 08c). Les filtres rechargent la page : le calcul se fait côté serveur.
 // Le changement d'onglet est géré par le JS du DSFR, comme pour tout onglet canonique.
 export default function Resultats({ viewModel }: Props): ReactElement {
-  const { chiffresCles, filtres, introduction, lienCsv, onglets, titre, total } = viewModel
+  const { chiffresCles, filtres, introduction, lienCsv, lienCsvDesReponses, onglets, titre, total } = viewModel
   const idFormulaire = useId()
 
   return (
@@ -50,6 +50,11 @@ export default function Resultats({ viewModel }: Props): ReactElement {
       <p>
         <a className="fr-link fr-link--download" download href={lienCsv}>
           Télécharger les données <span className="fr-link__detail">CSV</span>
+        </a>
+      </p>
+      <p>
+        <a className="fr-link fr-link--download" download href={lienCsvDesReponses}>
+          Télécharger les réponses, une ligne par personne <span className="fr-link__detail">CSV</span>
         </a>
       </p>
       <ul aria-label="Chiffres clés" className="fr-grid-row fr-grid-row--gutters fr-raw-list fr-mb-4w">

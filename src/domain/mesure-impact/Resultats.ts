@@ -60,7 +60,7 @@ export function optionsDeFiltre(
 }
 
 // Mois du dépôt à l'heure de Paris, au format AAAA-MM
-function moisDuDepot(depot: Date): string {
+export function moisDuDepot(depot: Date): string {
   const parties = FORMAT_MOIS.formatToParts(depot)
   function valeur(type: string): string {
     return parties.find((partie) => partie.type === type)?.value ?? ''
