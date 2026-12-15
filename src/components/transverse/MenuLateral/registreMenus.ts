@@ -108,8 +108,12 @@ function sectionOrganisationParContexte(contexte: Contexte): Section {
 }
 
 function menuGouvernanceParContexte(contexte: Contexte): MenuItem | undefined {
-  // Espace groupement (#2372, RG14) : toujours présent, la page explique ce que l'utilisateur peut voir.
+  // Espace groupement (#2372, RG14 ; #2440) : masqué tant que le gestionnaire n'a pas de structure de
+  // rattachement, car il ne peut alors être lié à aucune gouvernance.
   if (contexte.aCesRoles('gestionnaire_groupement')) {
+    if (contexte.idStructure() === 0) {
+      return undefined
+    }
     return {
       icon: 'compass-3-line',
       label: 'Gouvernances',

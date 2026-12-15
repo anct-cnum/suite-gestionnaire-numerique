@@ -1,3 +1,4 @@
+import { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { ReactElement } from 'react'
 
@@ -9,6 +10,10 @@ import { PrismaUtilisateurLoader } from '@/gateways/PrismaUtilisateurLoader'
 import { gouvernancePresenter } from '@/presenters/gouvernancesPresenter'
 import { RecupererGouvernancesInfos } from '@/use-cases/queries/RecupererGouvernancesInfos'
 import { resoudreContexte } from '@/use-cases/queries/ResoudreContexte'
+
+export const metadata: Metadata = {
+  title: 'Gouvernances',
+}
 
 export default async function GouvernancesController(): Promise<ReactElement> {
   const session = await getSession()

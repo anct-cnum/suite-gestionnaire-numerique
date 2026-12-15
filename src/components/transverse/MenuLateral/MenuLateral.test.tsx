@@ -201,7 +201,27 @@ describe('menu lateral', () => {
     }
   )
 
-  it("étant gestionnaire de groupement, quand j'affiche le menu latéral, alors Gouvernances mène à la liste (#2372)", () => {
+  it("étant gestionnaire de groupement rattaché à une structure, quand j'affiche le menu latéral, alors Gouvernances mène à la liste (#2372)", () => {
+    // WHEN
+    render(
+      <menuActifContext.Provider value="/">
+        <MenuLateral
+          contexte={
+            new Contexte('gestionnaire_groupement', [
+              { code: '21', type: 'groupement' },
+              { code: '42', type: 'structure' },
+            ])
+          }
+        />
+      </menuActifContext.Provider>
+    )
+
+    // THEN
+    const nav = screen.getByRole('navigation', { name: 'Menu inclusion numérique' })
+    expect(within(nav).getByRole('link', { name: 'Gouvernances' })).toHaveAttribute('href', '/gouvernances/list')
+  })
+
+  it("étant gestionnaire de groupement sans structure de rattachement, quand j'affiche le menu latéral, alors Gouvernances ne s'affiche pas (#2440)", () => {
     // WHEN
     render(
       <menuActifContext.Provider value="/">
@@ -211,7 +231,7 @@ describe('menu lateral', () => {
 
     // THEN
     const nav = screen.getByRole('navigation', { name: 'Menu inclusion numérique' })
-    expect(within(nav).getByRole('link', { name: 'Gouvernances' })).toHaveAttribute('href', '/gouvernances/list')
+    expect(within(nav).queryByRole('link', { name: 'Gouvernances' })).not.toBeInTheDocument()
   })
 
   it("étant administrateur dispositif, quand j'affiche le menu latéral, alors Rapports et Statistiques s'affichent", () => {
