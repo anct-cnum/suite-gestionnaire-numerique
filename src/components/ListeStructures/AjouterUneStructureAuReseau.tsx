@@ -15,6 +15,7 @@ export default function AjouterUneStructureAuReseau({
   groupementId,
   labelId,
   onAjoutee,
+  onFermer,
   refChamp,
 }: Props): ReactElement {
   const { pathname, rattacherUneStructureAUnReseauAction, rechercherDesStructuresARattacherAction } =
@@ -34,6 +35,7 @@ export default function AjouterUneStructureAuReseau({
         Recherchez une structure déjà inscrite sur Mon Inclusion Numérique, par son nom, son SIRET ou sa commune.
       </p>
       <RechercheStructureARattacher
+        onEchap={onFermer}
         onSelectionner={(structure) => {
           setSelection(structure)
           setErreur(null)
@@ -148,5 +150,6 @@ type Props = Readonly<{
   groupementId: number
   labelId: string
   onAjoutee(nom: string): void
+  onFermer(): void
   refChamp?: RefObject<HTMLInputElement | null>
 }>

@@ -174,9 +174,14 @@ export default function ListeStructures({
     setIsAjoutOuvert(true)
   }
 
-  function terminerAjout(nom: string): void {
-    window.dsfr(drawerAjout.current).modal.conceal()
+  // Le focus revient au bouton « Ajouter une structure », comme à la fermeture par le bouton Fermer
+  function fermerAjout(): void {
+    window.dsfr(drawerAjout.current).modal.conceal(false, false)
     setIsAjoutOuvert(false)
+  }
+
+  function terminerAjout(nom: string): void {
+    fermerAjout()
     Notification('success', { description: 'a été ajoutée à votre réseau.', title: `${nom} ` })
     router.refresh()
   }
@@ -445,6 +450,7 @@ export default function ListeStructures({
               key={ouvertureAjout}
               labelId={drawerAjoutLabelId}
               onAjoutee={terminerAjout}
+              onFermer={fermerAjout}
               refChamp={champDeRecherche}
             />
           </Drawer>

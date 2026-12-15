@@ -12,6 +12,7 @@ const DELAI_DE_SAISIE_EN_MILLISECONDES = 300
 // option active portée par aria-activedescendant), le focus reste dans le champ. La recherche part pendant la
 // saisie, à partir de 3 caractères ; la loupe et Entrée la relancent (RG3). Entrée choisit l'option active.
 export default function RechercheStructureARattacher({
+  onEchap,
   onSelectionner,
   rechercher,
   refChamp,
@@ -198,6 +199,16 @@ export default function RechercheStructureARattacher({
       } else {
         choisir(optionActive)
       }
+      return
+    }
+    // Le DSFR ignore Échap quand le focus est dans un champ : la liste ouverte se ferme d'abord, puis le drawer
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      if (estOuverte) {
+        oublierLaRecherche()
+      } else {
+        onEchap()
+      }
     }
   }
 
@@ -222,6 +233,7 @@ export default function RechercheStructureARattacher({
 }
 
 type Props = Readonly<{
+  onEchap(): void
   onSelectionner(structure: null | StructureARattacherViewModel): void
   rechercher(terme: string): Promise<StructuresARattacherViewModel>
   refChamp?: RefObject<HTMLInputElement | null>

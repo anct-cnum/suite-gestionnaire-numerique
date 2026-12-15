@@ -211,6 +211,30 @@ describe('ajouter une structure au réseau (#2442)', () => {
     expect(screen.getByRole('button', { name: 'Ajouter au réseau' }).hasAttribute('disabled')).toBe(false)
   })
 
+  it('la touche Échap ferme d’abord la liste des suggestions, puis le drawer', async () => {
+    // GIVEN
+    const onFermer = vi.fn<() => void>()
+    afficherLeDrawer({ onFermer })
+    const champ = screen.getByRole('combobox', { name: 'Structure' })
+    await userEvent.type(champ, 'Croix')
+    await screen.findByRole('listbox')
+
+    // WHEN
+    await userEvent.keyboard('{Escape}')
+
+    // THEN
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(champ.getAttribute('aria-expanded')).toBe('false')
+    expect((champ as HTMLInputElement).value).toBe('Croix')
+    expect(onFermer).not.toHaveBeenCalled()
+
+    // WHEN
+    await userEvent.keyboard('{Escape}')
+
+    // THEN
+    expect(onFermer).toHaveBeenCalledTimes(1)
+  })
+
   it('ajoute la structure au réseau et prévient la liste (T11)', async () => {
     // GIVEN
     const rattacherUneStructureAUnReseauAction = vi.fn<() => Promise<ReadonlyArray<string>>>().mockResolvedValue(['OK'])
@@ -272,18 +296,23 @@ describe('ajouter une structure au réseau (#2442)', () => {
 
 function afficherLeDrawer({
   onAjoutee = vi.fn<(nom: string) => void>(),
+  onFermer = vi.fn<() => void>(),
   rattacherUneStructureAUnReseauAction = vi.fn<() => Promise<ReadonlyArray<string>>>(),
   rechercher = vi.fn<() => Promise<StructuresARattacherViewModel>>().mockResolvedValue(resultatsCroix()),
 }: Readonly<{
   onAjoutee?(nom: string): void
+  onFermer?(): void
   rattacherUneStructureAUnReseauAction?(): Promise<ReadonlyArray<string>>
   rechercher?(): Promise<StructuresARattacherViewModel>
 }> = {}): void {
-  renderComponent(<AjouterUneStructureAuReseau groupementId={21} labelId="titre-ajout" onAjoutee={onAjoutee} />, {
-    pathname: '/liste-structures',
-    rattacherUneStructureAUnReseauAction,
-    rechercherDesStructuresARattacherAction: rechercher,
-  })
+  renderComponent(
+    <AjouterUneStructureAuReseau groupementId={21} labelId="titre-ajout" onAjoutee={onAjoutee} onFermer={onFermer} />,
+    {
+      pathname: '/liste-structures',
+      rattacherUneStructureAUnReseauAction,
+      rechercherDesStructuresARattacherAction: rechercher,
+    }
+  )
 }
 
 async function choisirLaDelegation(): Promise<void> {

@@ -398,6 +398,21 @@ describe('liste des structures d’un grand réseau (#2442, #2444)', () => {
     })
   })
 
+  it('la touche Échap dans le champ de recherche ferme le drawer et rend le focus au bouton qui l’a ouvert', async () => {
+    // GIVEN
+    const conceal = vi.fn<(withhold?: boolean, preventFocus?: boolean) => void>()
+    vi.stubGlobal('dsfr', () => ({ modal: { conceal } }))
+    afficherLeReseau(viewModel())
+    await userEvent.click(screen.getByRole('button', { name: 'Ajouter une structure' }))
+    await userEvent.type(screen.getByRole('combobox', { name: 'Structure' }), 'cl')
+
+    // WHEN
+    await userEvent.keyboard('{Escape}')
+
+    // THEN
+    expect(conceal).toHaveBeenCalledExactlyOnceWith(false, false)
+  })
+
   it('une structure ajoutée est annoncée et la liste rafraîchie (T11)', async () => {
     // GIVEN
     vi.stubGlobal('dsfr', () => ({ modal: { conceal: vi.fn<() => void>() } }))
