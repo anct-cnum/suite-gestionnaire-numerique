@@ -1,3 +1,4 @@
+import { formaterSiret } from '@/presenters/shared/siret'
 import { libelleTypologie } from '@/presenters/shared/typologie'
 import { LieuInclusionSimilaireReadModel } from '@/use-cases/queries/RechercherLieuxInclusionSimilaires'
 
@@ -30,12 +31,4 @@ export type LieuInclusionSimilaireViewModel = Readonly<{
 
 function libellePersonnesRattachees(nombre: number): string {
   return nombre > 1 ? `${nombre} personnes rattachées` : `${nombre} personne rattachée`
-}
-
-// Groupement SIREN / NIC tel qu'il apparaît sur les maquettes : 200 069 497 00013.
-function formaterSiret(siret: string): string {
-  if (siret.length !== 14) {
-    return siret
-  }
-  return `${siret.slice(0, 3)} ${siret.slice(3, 6)} ${siret.slice(6, 9)} ${siret.slice(9)}`
 }

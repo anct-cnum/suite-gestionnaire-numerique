@@ -1,0 +1,46 @@
+/* Le DSFR n'a pas de composant de saisie avec suggestions : seuls le bouton d'effacement posé dans le champ et la
+   liste des résultats sont mis en forme ici, avec les variables du DSFR. */
+.champ {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+
+/* Place réservée au bouton d'effacement, pour qu'il ne recouvre pas le nom de la structure */
+.champAvecEffacement {
+  padding-right: 2.5rem;
+}
+
+.boutonEffacer {
+  align-items: center;
+  background: none;
+  color: var(--text-mention-grey);
+  display: flex;
+  padding: 0;
+  position: absolute;
+  right: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.resultats {
+  background-color: var(--background-overlap-grey);
+  box-shadow: var(--overlap-shadow);
+}
+
+.option {
+  border-bottom: 0.0625rem solid var(--border-default-grey);
+  cursor: pointer;
+}
+
+.option[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.option[aria-selected='true'] {
+  background-color: var(--background-contrast-grey);
+}
+
+.pied {
+  color: var(--text-mention-grey);
+}

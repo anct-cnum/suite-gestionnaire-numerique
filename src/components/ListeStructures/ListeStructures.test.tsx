@@ -1,12 +1,17 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { ReactElement, useEffect, useState } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import ListeStructures from './ListeStructures'
+import { ClientContextProviderValue } from '../shared/ClientContext'
+import * as notification from '../shared/Notification/Notification'
 import { renderComponent } from '../testHelper'
 import { ListeStructuresViewModel, StructureListeViewModel } from '@/presenters/listeStructuresPresenter'
+import { StructuresARattacherViewModel } from '@/presenters/structuresARattacherPresenter'
 
 const mockPush = vi.hoisted(() => vi.fn<(url: string) => void>())
+const mockRefresh = vi.hoisted(() => vi.fn<() => void>())
 
 // eslint-disable-next-line vitest/prefer-import-in-mock
 vi.mock('next/navigation', () => ({
@@ -17,7 +22,7 @@ vi.mock('next/navigation', () => ({
     forward: vi.fn<() => void>(),
     prefetch: vi.fn<() => void>(),
     push: mockPush,
-    refresh: vi.fn<() => void>(),
+    refresh: mockRefresh,
     replace: vi.fn<() => void>(),
   }),
   useSearchParams: vi.fn<() => URLSearchParams>().mockReturnValue(new URLSearchParams()),
@@ -218,6 +223,272 @@ describe('liste structures', () => {
     expect(screen.getByText('Impossible de récupérer la liste des structures')).toBeDefined()
   })
 })
+
+describe('liste des structures d’un grand réseau (#2442, #2444)', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    mockPush.mockClear()
+    mockRefresh.mockReset()
+  })
+
+  it('s’intitule « Structures de mon réseau » et propose d’ajouter une structure et de détacher chacune (T1)', () => {
+    // WHEN
+    afficherLeReseau(viewModel({ structures: [structure(), structure({ id: 13, nom: 'Click connect' })] }))
+
+    // THEN
+    expect(screen.getByRole('heading', { level: 1, name: 'Structures de mon réseau' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Ajouter une structure' }).getAttribute('aria-controls')).toBe(
+      'drawer-ajouter-structure-reseau'
+    )
+    const lignes = within(screen.getByRole('table')).getAllByRole('row').slice(1)
+    const actions = within(lignes[1]).getAllByRole('cell').at(-1)
+    expect(actions).toBeDefined()
+    const boutons = within(actions as HTMLElement).getAllByRole('button')
+    expect(boutons.map((bouton) => bouton.getAttribute('aria-label') ?? bouton.textContent)).toStrictEqual([
+      'Détacher Click connect',
+    ])
+    expect(within(actions as HTMLElement).getByRole('link', { name: 'Voir la structure Click connect' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Détacher Emmaüs Connect' })).toBeDefined()
+  })
+
+  it('hors grand réseau, ni ajout ni détachement (T2 de #2444, T19 de #2442)', () => {
+    // WHEN
+    renderComponent(
+      <ListeStructures
+        estScopeNational={false}
+        libelleTerritoireRestreint="Cher (18)"
+        searchParams={new URLSearchParams()}
+        utilisateurRole="Gestionnaire groupement"
+        viewModel={viewModel()}
+      />
+    )
+
+    // THEN
+    expect(screen.getByRole('heading', { level: 1, name: 'Structures' })).toBeDefined()
+    expect(screen.queryByRole('button', { name: 'Ajouter une structure' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Détacher/u })).toBeNull()
+  })
+
+  it('un réseau sans structure l’indique et garde le bouton d’ajout (RG9, T13)', () => {
+    // WHEN
+    afficherLeReseau(viewModel({ structures: [], total: 0 }))
+
+    // THEN
+    expect(screen.getByText('Aucune structure dans votre réseau.')).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Ajouter une structure' })).toBeDefined()
+  })
+
+  it('« Détacher » ouvre la confirmation de la structure de la ligne (T3)', async () => {
+    // GIVEN
+    afficherLeReseau(viewModel({ structures: [structure(), structure({ id: 13, nom: 'Click connect' })] }))
+
+    // WHEN
+    await userEvent.click(screen.getByRole('button', { name: 'Détacher Click connect' }))
+
+    // THEN
+    const modale = screen.getByRole('dialog', { name: 'Détacher cette structure de votre réseau ?' })
+    expect(modale.hasAttribute('open')).toBe(true)
+    expect(within(modale).getByText(/^Click connect sera retirée de votre groupement/u)).toBeDefined()
+  })
+
+  it('une structure détachée est annoncée et la liste rafraîchie (T6)', async () => {
+    // GIVEN
+    vi.spyOn(notification, 'Notification').mockImplementationOnce(() => undefined)
+    const detacherUneStructureDUnReseauAction = vi
+      .fn<() => Promise<ReadonlyArray<string>>>()
+      .mockResolvedValueOnce(['OK'])
+    afficherLeReseau(viewModel({ structures: [structure(), structure({ id: 13, nom: 'Click connect' })] }), {
+      detacherUneStructureDUnReseauAction,
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Détacher Click connect' }))
+
+    // WHEN
+    await userEvent.click(screen.getByRole('button', { name: 'Détacher la structure' }))
+
+    // THEN
+    expect(detacherUneStructureDUnReseauAction).toHaveBeenCalledExactlyOnceWith({
+      groupementId: 21,
+      path: '/liste-structures',
+      structureId: 13,
+    })
+    expect(notification.Notification).toHaveBeenCalledExactlyOnceWith('success', {
+      description: 'a été retirée de votre réseau.',
+      title: 'Click connect ',
+    })
+    expect(mockRefresh).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('dialog', { name: 'Détacher cette structure de votre réseau ?' })).toBeNull()
+  })
+
+  it('la seule structure d’une page détachée, la page précédente s’affiche (RG8, T12)', async () => {
+    // GIVEN
+    vi.spyOn(notification, 'Notification').mockImplementationOnce(() => undefined)
+    afficherLeReseau(
+      viewModel({ displayPagination: true, page: 3, structures: [structure()], total: 21 }),
+      {
+        detacherUneStructureDUnReseauAction: vi
+          .fn<() => Promise<ReadonlyArray<string>>>()
+          .mockResolvedValueOnce(['OK']),
+      },
+      new URLSearchParams('page=3&recherche=emma')
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Détacher Emmaüs Connect' }))
+
+    // WHEN
+    await userEvent.click(screen.getByRole('button', { name: 'Détacher la structure' }))
+
+    // THEN
+    expect(mockPush).toHaveBeenCalledExactlyOnceWith('/liste-structures?page=2&recherche=emma')
+  })
+
+  it('une structure déjà détachée par un autre gestionnaire : message et liste rafraîchie (RG10, T14)', async () => {
+    // GIVEN
+    vi.spyOn(notification, 'Notification').mockImplementationOnce(() => undefined)
+    afficherLeReseau(viewModel(), {
+      detacherUneStructureDUnReseauAction: vi
+        .fn<() => Promise<ReadonlyArray<string>>>()
+        .mockResolvedValueOnce(['Cette structure n’est plus rattachée à votre réseau.']),
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Détacher Emmaüs Connect' }))
+
+    // WHEN
+    await userEvent.click(screen.getByRole('button', { name: 'Détacher la structure' }))
+
+    // THEN
+    expect(notification.Notification).toHaveBeenCalledExactlyOnceWith('error', {
+      description: 'Cette structure n’est plus rattachée à votre réseau.',
+      title: 'Erreur : ',
+    })
+    expect(mockRefresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('après le retrait, le focus va sur le bouton « Détacher » de la ligne suivante, sinon sur le titre (T17)', async () => {
+    // GIVEN
+    vi.spyOn(notification, 'Notification').mockImplementation(() => undefined)
+    const clickConnect = structure({ id: 13, nom: 'Click connect' })
+    renderComponent(
+      <ListeRafraichie
+        vues={[
+          viewModel({ structures: [structure(), clickConnect] }),
+          viewModel({ structures: [clickConnect] }),
+          viewModel({ structures: [], total: 0 }),
+        ]}
+      />,
+      {
+        detacherUneStructureDUnReseauAction: vi.fn<() => Promise<ReadonlyArray<string>>>().mockResolvedValue(['OK']),
+        pathname: '/liste-structures',
+      }
+    )
+
+    // WHEN
+    await userEvent.click(screen.getByRole('button', { name: 'Détacher Emmaüs Connect' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Détacher la structure' }))
+
+    // THEN
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Détacher Click connect' })).toHaveFocus()
+    })
+
+    // WHEN
+    await userEvent.click(screen.getByRole('button', { name: 'Détacher Click connect' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Détacher la structure' }))
+
+    // THEN
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: 'Structures de mon réseau' })).toHaveFocus()
+    })
+  })
+
+  it('la touche Échap dans le champ de recherche ferme le drawer et rend le focus au bouton qui l’a ouvert', async () => {
+    // GIVEN
+    const conceal = vi.fn<(withhold?: boolean, preventFocus?: boolean) => void>()
+    vi.stubGlobal('dsfr', () => ({ modal: { conceal } }))
+    afficherLeReseau(viewModel())
+    await userEvent.click(screen.getByRole('button', { name: 'Ajouter une structure' }))
+    await userEvent.type(screen.getByRole('combobox', { name: 'Structure' }), 'cl')
+
+    // WHEN
+    await userEvent.keyboard('{Escape}')
+
+    // THEN
+    expect(conceal).toHaveBeenCalledExactlyOnceWith(false, false)
+  })
+
+  it('une structure ajoutée est annoncée et la liste rafraîchie (T11)', async () => {
+    // GIVEN
+    vi.stubGlobal('dsfr', () => ({ modal: { conceal: vi.fn<() => void>() } }))
+    vi.spyOn(notification, 'Notification').mockImplementationOnce(() => undefined)
+    afficherLeReseau(viewModel(), {
+      rattacherUneStructureAUnReseauAction: vi.fn<() => Promise<ReadonlyArray<string>>>().mockResolvedValueOnce(['OK']),
+      rechercherDesStructuresARattacherAction: vi.fn<() => Promise<StructuresARattacherViewModel>>().mockResolvedValue({
+        annonce: '1 structure trouvée',
+        structures: [
+          {
+            adresse: 'Non renseigné',
+            contactReferent: null,
+            estSelectionnable: true,
+            id: 7,
+            identifiant: null,
+            localisation: '',
+            mention: null,
+            nom: 'Click connect',
+            typologie: 'Non renseigné',
+          },
+        ],
+      }),
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Ajouter une structure' }))
+    await userEvent.type(screen.getByRole('combobox', { name: 'Structure' }), 'click')
+    await userEvent.click(await screen.findByRole('option', { name: /Click connect/u }))
+
+    // WHEN
+    await userEvent.click(screen.getByRole('button', { name: 'Ajouter au réseau' }))
+
+    // THEN
+    expect(notification.Notification).toHaveBeenCalledExactlyOnceWith('success', {
+      description: 'a été ajoutée à votre réseau.',
+      title: 'Click connect ',
+    })
+    expect(mockRefresh).toHaveBeenCalledTimes(1)
+  })
+})
+
+// Simule le rafraîchissement de la page par le serveur : chaque router.refresh() affiche la vue suivante.
+function ListeRafraichie({ vues }: Readonly<{ vues: ReadonlyArray<ListeStructuresViewModel> }>): ReactElement {
+  const [rafraichissements, setRafraichissements] = useState(0)
+  useEffect(() => {
+    mockRefresh.mockImplementation(() => {
+      setRafraichissements((nombre) => nombre + 1)
+    })
+  }, [])
+  return listeDuReseau(vues[Math.min(rafraichissements, vues.length - 1)])
+}
+
+function listeDuReseau(
+  viewModelDuReseau: ListeStructuresViewModel,
+  searchParams = new URLSearchParams()
+): ReactElement {
+  return (
+    <ListeStructures
+      estScopeNational={false}
+      libelleTerritoireRestreint=""
+      reseau={{ groupementId: 21 }}
+      searchParams={searchParams}
+      utilisateurRole="Gestionnaire groupement"
+      viewModel={viewModelDuReseau}
+    />
+  )
+}
+
+function afficherLeReseau(
+  viewModelDuReseau: ListeStructuresViewModel,
+  actions: Partial<ClientContextProviderValue> = {},
+  searchParams = new URLSearchParams()
+): void {
+  renderComponent(listeDuReseau(viewModelDuReseau, searchParams), {
+    pathname: '/liste-structures',
+    ...actions,
+  })
+}
 
 function structure(override?: Partial<StructureListeViewModel>): StructureListeViewModel {
   return {

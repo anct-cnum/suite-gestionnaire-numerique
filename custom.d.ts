@@ -5,7 +5,8 @@ declare global {
         disclose(): void
       }
       modal: {
-        conceal(): void
+        // preventFocus vaut true par défaut : false rend le focus à l'élément qui a ouvert la modale
+        conceal(withhold?: boolean, preventFocus?: boolean): void
       }
       // Présent quand l'élément est la légende (caption) d'un tableau DSFR
       tableCaption?: {

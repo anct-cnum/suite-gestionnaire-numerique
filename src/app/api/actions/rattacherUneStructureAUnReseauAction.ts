@@ -16,39 +16,43 @@ import { resoudreContexte } from '@/use-cases/queries/ResoudreContexte'
 
 const MESSAGES_ECHEC: Readonly<Record<RattacherUneStructureFailure, string>> = {
   groupementNonReseau: 'Seul un grand réseau peut recevoir des structures',
-  structureDejaRattachee: 'Cette structure est déjà rattachée à ce réseau',
+  structureDejaRattachee: 'Cette structure ne peut pas être ajoutée : elle est déjà rattachée à un réseau.',
   structureIntrouvable: 'Structure introuvable',
-  structureRattacheeAUnAutreReseau:
-    'Cette structure est rattachée à un autre réseau : détachez-la d’abord de ce réseau',
+  structureRattacheeAUnAutreReseau: 'Cette structure ne peut pas être ajoutée : elle est déjà rattachée à un réseau.',
 }
 
 export async function rattacherUneStructureAUnReseauAction(actionParams: ActionParams): Promise<ReadonlyArray<string>> {
-  return avecJournalisationMin(async () => {
-    const validationResult = validator.safeParse(actionParams)
-    if (validationResult.error) {
-      return validationResult.error.issues.map(({ message }) => message)
-    }
+  return avecJournalisationMin(
+    async () => {
+      const validationResult = validator.safeParse(actionParams)
+      if (validationResult.error) {
+        return validationResult.error.issues.map(({ message }) => message)
+      }
 
-    // Garde : administration des groupements réservée aux administrateurs, comme l'accès à la page.
-    const utilisateur = await new PrismaUtilisateurLoader().findById(await getSessionUtilisateurId())
-    const contexte = await resoudreContexte(utilisateur, new PrismaMembreLoader())
-    if (!contexte.aCesRoles('administrateur_dispositif')) {
-      return ['Action réservée aux administrateurs']
-    }
+      const { groupementId, path, structureId } = validationResult.data
 
-    const { groupementId, path, structureId } = validationResult.data
-    const result = await new RattacherUneStructureAUnReseau(new PrismaRattachementReseauRepository()).handle({
-      groupementId,
-      structureId,
-    })
-    if (result !== 'OK') {
-      return [MESSAGES_ECHEC[result]]
-    }
+      // Garde : l'administrateur (#2399) ou le gestionnaire de ce réseau (#2442 RG12, #2444 RG10) ; le type du réseau
+      // (un hub n'a pas de structures rattachées) est contrôlé par la commande.
+      const utilisateur = await new PrismaUtilisateurLoader().findById(await getSessionUtilisateurId())
+      const contexte = await resoudreContexte(utilisateur, new PrismaMembreLoader())
+      if (!contexte.peutGererLeReseau(groupementId)) {
+        return ['Action réservée au gestionnaire du réseau']
+      }
 
-    revalidatePath(path)
+      const result = await new RattacherUneStructureAUnReseau(new PrismaRattachementReseauRepository()).handle({
+        groupementId,
+        structureId,
+      })
+      if (result !== 'OK') {
+        return [MESSAGES_ECHEC[result]]
+      }
 
-    return ['OK']
-  })
+      revalidatePath(path)
+
+      return ['OK']
+    },
+    { ouverteAuxGroupements: true }
+  )
 }
 
 type ActionParams = Readonly<{

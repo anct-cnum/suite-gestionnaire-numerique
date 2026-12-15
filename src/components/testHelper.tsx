@@ -63,6 +63,7 @@ export function renderComponent(
     previsualiserAdresseAction: vi.fn(),
     rattacherUneStructureAUnReseauAction: vi.fn(),
     rechercherAdressesAction: vi.fn(),
+    rechercherDesStructuresARattacherAction: vi.fn(),
     rechercherLieuxInclusionSimilairesAction: vi.fn(),
     rechercherUneEntrepriseAction: vi.fn(),
     reinviterUnUtilisateurAction: vi.fn(),

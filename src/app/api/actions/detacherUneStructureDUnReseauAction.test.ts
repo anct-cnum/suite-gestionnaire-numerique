@@ -4,27 +4,34 @@ import { describe, expect, it } from 'vitest'
 import { detacherUneStructureDUnReseauAction } from './detacherUneStructureDUnReseauAction'
 import * as ssoGateway from '@/gateways/NextAuthAuthentificationGateway'
 import { PrismaUtilisateurLoader } from '@/gateways/PrismaUtilisateurLoader'
-import { DetacherUneStructureDUnReseau } from '@/use-cases/commands/DetacherUneStructureDUnReseau'
+import {
+  DetacherUneStructureDUnReseau,
+  DetacherUneStructureFailure,
+} from '@/use-cases/commands/DetacherUneStructureDUnReseau'
+import { UnUtilisateurReadModel } from '@/use-cases/queries/shared/UnUtilisateurReadModel'
 import { utilisateurReadModelFactory } from '@/use-cases/testHelper'
 
 describe('détacher une structure d’un réseau action', () => {
-  it('un administrateur détache la structure et le cache de la page est purgé', async () => {
+  it.each([
+    { intention: 'un administrateur', utilisateur: utilisateurReadModelFactory() },
+    { intention: 'le gestionnaire du réseau (#2444)', utilisateur: gestionnaireDuGroupement(21) },
+  ])('$intention détache la structure et le cache de la page est purgé', async ({ utilisateur }) => {
     // GIVEN
     vi.spyOn(ssoGateway, 'getSessionUtilisateurId').mockResolvedValueOnce(1)
-    vi.spyOn(PrismaUtilisateurLoader.prototype, 'findById').mockResolvedValueOnce(utilisateurReadModelFactory())
+    vi.spyOn(PrismaUtilisateurLoader.prototype, 'findById').mockResolvedValueOnce(utilisateur)
     vi.spyOn(DetacherUneStructureDUnReseau.prototype, 'handle').mockResolvedValueOnce('OK')
     vi.spyOn(nextCache, 'revalidatePath').mockImplementationOnce(() => undefined)
 
     // WHEN
     const messages = await detacherUneStructureDUnReseauAction({
       groupementId: 21,
-      path: '/groupements/21',
+      path: '/liste-structures',
       structureId: 7,
     })
 
     // THEN
     expect(DetacherUneStructureDUnReseau.prototype.handle).toHaveBeenCalledWith({ groupementId: 21, structureId: 7 })
-    expect(nextCache.revalidatePath).toHaveBeenCalledWith('/groupements/21')
+    expect(nextCache.revalidatePath).toHaveBeenCalledWith('/liste-structures')
     expect(messages).toStrictEqual(['OK'])
   })
 
@@ -40,40 +47,59 @@ describe('détacher une structure d’un réseau action', () => {
     ])
   })
 
-  it('traduit l’échec en message', async () => {
+  it.each<Readonly<{ echec: DetacherUneStructureFailure; message: string }>>([
+    { echec: 'rattachementIntrouvable', message: 'Cette structure n’est plus rattachée à votre réseau.' },
+    { echec: 'groupementNonReseau', message: 'Seul un grand réseau peut détacher des structures' },
+  ])('traduit l’échec $echec en message et purge le cache de la page', async ({ echec, message }) => {
     // GIVEN
     vi.spyOn(ssoGateway, 'getSessionUtilisateurId').mockResolvedValueOnce(1)
-    vi.spyOn(PrismaUtilisateurLoader.prototype, 'findById').mockResolvedValueOnce(utilisateurReadModelFactory())
-    vi.spyOn(DetacherUneStructureDUnReseau.prototype, 'handle').mockResolvedValueOnce('rattachementIntrouvable')
+    vi.spyOn(PrismaUtilisateurLoader.prototype, 'findById').mockResolvedValueOnce(gestionnaireDuGroupement(21))
+    vi.spyOn(DetacherUneStructureDUnReseau.prototype, 'handle').mockResolvedValueOnce(echec)
+    vi.spyOn(nextCache, 'revalidatePath').mockImplementationOnce(() => undefined)
 
     // WHEN
     const messages = await detacherUneStructureDUnReseauAction({
       groupementId: 21,
-      path: '/groupements/21',
+      path: '/liste-structures',
       structureId: 7,
     })
 
     // THEN
-    expect(messages).toStrictEqual(['Cette structure n’est pas rattachée à ce réseau'])
+    expect(messages).toStrictEqual([message])
+    // La structure a pu être détachée entre-temps par un autre gestionnaire : la liste est rafraîchie (#2444, RG10)
+    expect(nextCache.revalidatePath).toHaveBeenCalledWith('/liste-structures')
   })
 
-  it('refuse l’action à un utilisateur qui n’est pas administrateur', async () => {
+  it.each([
+    { intention: 'le gestionnaire d’un autre réseau (#2444, T15)', utilisateur: gestionnaireDuGroupement(22) },
+    {
+      intention: 'un gestionnaire de département',
+      utilisateur: utilisateurReadModelFactory({
+        role: { ...utilisateurReadModelFactory().role, type: 'gestionnaire_departement' },
+      }),
+    },
+  ])('refuse l’action à $intention, sans rien modifier', async ({ utilisateur }) => {
     // GIVEN
     vi.spyOn(ssoGateway, 'getSessionUtilisateurId').mockResolvedValueOnce(1)
-    vi.spyOn(PrismaUtilisateurLoader.prototype, 'findById').mockResolvedValueOnce(
-      utilisateurReadModelFactory({ role: { ...utilisateurReadModelFactory().role, type: 'gestionnaire_departement' } })
-    )
+    vi.spyOn(PrismaUtilisateurLoader.prototype, 'findById').mockResolvedValueOnce(utilisateur)
     const handle = vi.spyOn(DetacherUneStructureDUnReseau.prototype, 'handle')
 
     // WHEN
     const messages = await detacherUneStructureDUnReseauAction({
       groupementId: 21,
-      path: '/groupements/21',
+      path: '/liste-structures',
       structureId: 7,
     })
 
     // THEN
-    expect(messages).toStrictEqual(['Action réservée aux administrateurs'])
+    expect(messages).toStrictEqual(['Action réservée au gestionnaire du réseau'])
     expect(handle).not.toHaveBeenCalled()
   })
 })
+
+function gestionnaireDuGroupement(groupementId: number): UnUtilisateurReadModel {
+  return utilisateurReadModelFactory({
+    groupementId,
+    role: { ...utilisateurReadModelFactory().role, type: 'gestionnaire_groupement' },
+  })
+}

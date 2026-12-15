@@ -12,7 +12,7 @@ import { PrismaMembreLoader } from '@/gateways/PrismaMembreLoader'
 import { PrismaUtilisateurLoader } from '@/gateways/PrismaUtilisateurLoader'
 import { listeStructuresPresenter } from '@/presenters/listeStructuresPresenter'
 import { buildFiltresListeStructures } from '@/shared/filtresListeStructuresUtils'
-import { resoudreContexte, ScopeFiltre } from '@/use-cases/queries/ResoudreContexte'
+import { Contexte, resoudreContexte, ScopeFiltre } from '@/use-cases/queries/ResoudreContexte'
 
 export const metadata: Metadata = {
   title: 'Liste des structures',
@@ -66,12 +66,22 @@ export default async function ListeStructuresController({
       <ListeStructures
         estScopeNational={scopeFiltre.type === 'national'}
         libelleTerritoireRestreint={libelleTerritoireRestreint(scopeFiltre)}
+        reseau={reseauGere(contexte, scopeFiltre)}
         searchParams={currentSearchParams}
         utilisateurRole={utilisateurRole}
         viewModel={viewModel}
       />
     </>
   )
+}
+
+// Gestionnaire d'un grand réseau (périmètre « reseau », #2372) : il ajoute des structures à son réseau et les en
+// détache (#2442, #2444). Un hub a un périmètre géographique : ni ajout ni détachement. Le serveur le contrôle aussi.
+function reseauGere(contexte: Contexte, scopeFiltre: ScopeFiltre): Readonly<{ groupementId: number }> | undefined {
+  if (!contexte.aCesRoles('gestionnaire_groupement') || scopeFiltre.type !== 'reseau' || scopeFiltre.id === 0) {
+    return undefined
+  }
+  return { groupementId: scopeFiltre.id }
 }
 
 function libelleTerritoireRestreint(scopeFiltre: ScopeFiltre): string {

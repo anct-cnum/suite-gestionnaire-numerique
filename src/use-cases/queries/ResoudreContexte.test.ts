@@ -661,6 +661,59 @@ describe('contexte - espace groupement (#2372)', () => {
   })
 })
 
+// Le type du réseau (hub ou grand réseau) n'est pas porté par le contexte : il est contrôlé par la commande.
+describe('contexte - gestion du périmètre d’un réseau (#2442, #2444)', () => {
+  it('le gestionnaire d’un groupement gère le périmètre de son groupement', async () => {
+    // WHEN
+    const contexte = await resoudreContexte(
+      utilisateurAvecRole('gestionnaire_groupement', { groupementId: 21 }),
+      loaderStub()
+    )
+
+    // THEN
+    expect(contexte.peutGererLeReseau(21)).toBe(true)
+  })
+
+  it('le gestionnaire d’un groupement ne gère pas le périmètre d’un autre groupement', async () => {
+    // WHEN
+    const contexte = await resoudreContexte(
+      utilisateurAvecRole('gestionnaire_groupement', { groupementId: 21 }),
+      loaderStub()
+    )
+
+    // THEN
+    expect(contexte.peutGererLeReseau(22)).toBe(false)
+  })
+
+  it('un gestionnaire sans groupement ne gère aucun réseau', async () => {
+    // WHEN
+    const contexte = await resoudreContexte(utilisateurAvecRole('gestionnaire_groupement'), loaderStub())
+
+    // THEN
+    expect(contexte.peutGererLeReseau(0)).toBe(false)
+  })
+
+  it('un administrateur gère le périmètre de tous les réseaux', async () => {
+    // WHEN
+    const contexte = await resoudreContexte(utilisateurAvecRole('administrateur_dispositif'), loaderStub())
+
+    // THEN
+    expect(contexte.peutGererLeReseau(21)).toBe(true)
+  })
+
+  it.each([
+    { intention: 'un gestionnaire de structure', role: 'gestionnaire_structure' as const },
+    { intention: 'un gestionnaire de département', role: 'gestionnaire_departement' as const },
+    { intention: 'un gestionnaire de région', role: 'gestionnaire_region' as const },
+  ])('$intention ne gère aucun réseau', async ({ role }) => {
+    // WHEN
+    const contexte = await resoudreContexte(utilisateurAvecRole(role, { groupementId: 21 }), loaderStub())
+
+    // THEN
+    expect(contexte.peutGererLeReseau(21)).toBe(false)
+  })
+})
+
 type AppartenanceStub = Readonly<{ codeDepartement: string; estCoporteur: boolean }>
 
 function loaderStub(
