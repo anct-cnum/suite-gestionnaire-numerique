@@ -104,7 +104,8 @@ function construireRequete(filtres: StatistiquesFilters): Requete {
 
   const jointureStructure =
     (filtres.communes !== undefined && filtres.communes.length > 0) ||
-    (filtres.departements !== undefined && filtres.departements.length > 0)
+    (filtres.departements !== undefined && filtres.departements.length > 0) ||
+    filtres.departementsOuStructureEmployeuse !== undefined
       ? Prisma.sql`LEFT JOIN coop.lieu_inclusion str ON str.id = act.structure_id`
       : Prisma.empty
   const jointureConseillerNumerique =
@@ -169,12 +170,21 @@ function conditionsLocalisation(filtres: StatistiquesFilters): Array<Prisma.Sql>
     )
   }
   if (filtres.departements !== undefined && filtres.departements.length > 0) {
-    const motifs = filtres.departements.map((departement) => `${departement}%`)
-    conditions.push(
-      Prisma.sql`COALESCE(str.code_insee, act.lieu_code_insee) LIKE ANY (ARRAY[${Prisma.join(motifs)}]::text[])`
-    )
+    conditions.push(activiteDansLesDepartements(filtres.departements))
+  }
+  if (filtres.departementsOuStructureEmployeuse !== undefined) {
+    const { departements, structureEmployeuse } = filtres.departementsOuStructureEmployeuse
+    conditions.push(Prisma.sql`(
+      ${departements.length > 0 ? activiteDansLesDepartements(departements) : Prisma.sql`FALSE`}
+      OR act.structure_employeuse_main_id = ${structureEmployeuse}
+    )`)
   }
   return conditions
+}
+
+function activiteDansLesDepartements(departements: ReadonlyArray<string>): Prisma.Sql {
+  const motifs = departements.map((departement) => `${departement}%`)
+  return Prisma.sql`COALESCE(str.code_insee, act.lieu_code_insee) LIKE ANY (ARRAY[${Prisma.join(motifs)}]::text[])`
 }
 
 function conditionsPersonnes(filtres: StatistiquesFilters): Array<Prisma.Sql> {

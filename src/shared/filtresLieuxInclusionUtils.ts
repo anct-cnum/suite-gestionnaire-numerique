@@ -3,7 +3,7 @@ import { TypologieRole } from '@/domain/Role'
 import { peutFiltrerDansSonPerimetre } from '@/shared/filtreGeographiquePerimetre'
 import { couleurParSlugFraicheur, libellesFraicheur, SlugFraicheur } from '@/shared/fraicheur'
 import { FiltreGeographiqueLieux, FiltresListeLieux } from '@/use-cases/queries/RecupererLieuxInclusion'
-import { ScopeLieux } from '@/use-cases/queries/ResoudreContexte'
+import { ScopeFiltre } from '@/use-cases/queries/ResoudreContexte'
 
 // Types pour les filtres internes utilisés dans les composants
 export interface FiltresLieuxInclusionInternes {
@@ -37,7 +37,7 @@ export function parseURLParamsToFiltresLieuxInclusionInternes(params: URLSearchP
  */
 export function buildFiltresLieuxInclusion(
   params: FiltresLieuxInclusionURLParams,
-  scopeFiltre: ScopeLieux,
+  scopeFiltre: ScopeFiltre,
   utilisateurRole: TypologieRole,
   now: Date,
   limite = 10
@@ -193,7 +193,7 @@ export function getActiveLieuxInclusionFilters(params: URLSearchParams): Array<{
 
 function construireFiltreGeographiqueLieux(
   params: FiltresLieuxInclusionURLParams,
-  scopeFiltre: ScopeLieux,
+  scopeFiltre: ScopeFiltre,
   utilisateurRole: TypologieRole
 ): FiltreGeographiqueLieux | undefined {
   const { codeDepartement, codeEpci, codeRegion } = params

@@ -9,7 +9,7 @@ export function perimetreRechercheDuContexte(contexte: Contexte): null | Perimet
   }
 
   if (contexte.aCesRoles('gestionnaire_departement', 'gestionnaire_region') || contexte.estCoporteur()) {
-    const codesDepartement = contexte.codesDepartements()
+    const codesDepartement = contexte.codesDepartementsDuPerimetre()
     return codesDepartement.length === 0 ? null : { codesDepartement, type: 'departements' }
   }
 

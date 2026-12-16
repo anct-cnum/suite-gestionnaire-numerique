@@ -110,6 +110,43 @@ describe('liste structures loader', () => {
       expect(nomsDesStructures(readModel)).toStrictEqual([])
     })
 
+    it('en scope structure co-porteuse, sa structure et celles des départements co-portés sont visibles, pas celles d’un département où elle est simple membre', async () => {
+      // GIVEN
+      await creerUneStructure({ departementCode: '75', id: 1, nom: 'Ma structure hors département co-porté' })
+      await creerUneStructure({ departementCode: '05', id: 2, nom: 'Structure du département co-porté' })
+      await creerUneStructure({ departementCode: '26', id: 3, nom: 'Structure du département membre' })
+      await creerUneStructure({ departementCode: '75', id: 4, nom: 'Autre structure de mon département' })
+
+      // WHEN
+      const readModel = await new PrismaListeStructuresLoader().get(
+        filtres({ scopeFiltre: { codesCoportes: ['05'], id: 1, type: 'structure_et_departements' } })
+      )
+
+      // THEN
+      expect(nomsDesStructures(readModel)).toStrictEqual([
+        'Ma structure hors département co-porté',
+        'Structure du département co-porté',
+      ])
+    })
+
+    it('l’export d’une structure co-porteuse contient les mêmes structures que sa liste', async () => {
+      // GIVEN
+      await creerUneStructure({ departementCode: '75', id: 1, nom: 'Ma structure hors département co-porté' })
+      await creerUneStructure({ departementCode: '05', id: 2, nom: 'Structure du département co-porté' })
+      await creerUneStructure({ departementCode: '26', id: 3, nom: 'Structure du département membre' })
+
+      // WHEN
+      const structures = await new PrismaListeStructuresLoader().getForExport(
+        filtres({ scopeFiltre: { codesCoportes: ['05'], id: 1, type: 'structure_et_departements' } })
+      )
+
+      // THEN
+      expect((structures as Array<StructureListeReadModel>).map((structure) => structure.nom)).toStrictEqual([
+        'Ma structure hors département co-porté',
+        'Structure du département co-porté',
+      ])
+    })
+
     it('en scope national, toutes les structures sont visibles sauf les structures supprimées', async () => {
       // GIVEN
       await creerUneStructure({ departementCode: '69', id: 1, nom: 'Structure Rhône' })

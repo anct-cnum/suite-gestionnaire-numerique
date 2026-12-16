@@ -97,7 +97,7 @@ export async function estLieuDuPerimetreDuGroupement(utilisateur: Utilisateur, l
     await new PrismaUtilisateurLoader().findById(utilisateur.state.uid.value),
     new PrismaMembreLoader()
   )
-  return new PrismaLieuxDeLaStructureLoader().estDansLaListe(lieuId, contexte.scopeLieux())
+  return new PrismaLieuxDeLaStructureLoader().estDansLaListe(lieuId, contexte.scopeFiltre())
 }
 
 type VerificationDroitsLieu =

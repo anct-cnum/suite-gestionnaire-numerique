@@ -17,45 +17,17 @@ export type LieuCoopOption = Readonly<{
 // quitte par la structure reste filtrable.
 export class PrismaLieuxCoopLoader {
   async rechercher(recherche: string, scopeFiltre: ScopeFiltre): Promise<ReadonlyArray<LieuCoopOption>> {
-    let rows: ReadonlyArray<LieuRow>
-    if (scopeFiltre.type === 'reseau' || scopeFiltre.type === 'structure') {
-      const structures =
-        scopeFiltre.type === 'reseau' ? structuresDuReseau(scopeFiltre.id) : Prisma.sql`${scopeFiltre.id}`
-      rows = await prisma.$queryRaw<ReadonlyArray<LieuRow>>`
-        SELECT DISTINCT l.id, l.nom, ad.code_postal, ad.nom_commune
-        FROM main.lieu_inclusion l
-        JOIN main.activites_coop a ON a.lieu_id = l.id
-        LEFT JOIN main.adresse ad ON ad.id = l.adresse_id
-        WHERE ${conditionLieuDesStructures(structures)}
-          AND l.nom IS NOT NULL
-          AND l.nom ILIKE '%' || ${recherche} || '%'
-        ORDER BY l.nom
-        LIMIT 20
-      `
-    } else if (scopeFiltre.type === 'departemental') {
-      rows = await prisma.$queryRaw<ReadonlyArray<LieuRow>>`
-        SELECT DISTINCT l.id, l.nom, ad.code_postal, ad.nom_commune
-        FROM main.lieu_inclusion l
-        JOIN main.activites_coop a ON a.lieu_id = l.id
-        LEFT JOIN main.adresse ad ON ad.id = l.adresse_id
-        WHERE l.nom IS NOT NULL
-          AND l.nom ILIKE '%' || ${recherche} || '%'
-          AND ad.departement = ANY(${[...scopeFiltre.codes]})
-        ORDER BY l.nom
-        LIMIT 20
-      `
-    } else {
-      rows = await prisma.$queryRaw<ReadonlyArray<LieuRow>>`
-        SELECT DISTINCT l.id, l.nom, ad.code_postal, ad.nom_commune
-        FROM main.lieu_inclusion l
-        JOIN main.activites_coop a ON a.lieu_id = l.id
-        LEFT JOIN main.adresse ad ON ad.id = l.adresse_id
-        WHERE l.nom IS NOT NULL
-          AND l.nom ILIKE '%' || ${recherche} || '%'
-        ORDER BY l.nom
-        LIMIT 20
-      `
-    }
+    const rows = await prisma.$queryRaw<ReadonlyArray<LieuRow>>`
+      SELECT DISTINCT l.id, l.nom, ad.code_postal, ad.nom_commune
+      FROM main.lieu_inclusion l
+      JOIN main.activites_coop a ON a.lieu_id = l.id
+      LEFT JOIN main.adresse ad ON ad.id = l.adresse_id
+      WHERE l.nom IS NOT NULL
+        AND l.nom ILIKE '%' || ${recherche} || '%'
+        AND ${conditionLieuDansLeScope(scopeFiltre)}
+      ORDER BY l.nom
+      LIMIT 20
+    `
     return rows.map(versOption)
   }
 
@@ -83,6 +55,25 @@ export class PrismaLieuxCoopLoader {
       ORDER BY l.nom
     `
     return rows.map(versOption)
+  }
+}
+
+// Même périmètre que la liste des lieux (alias l = lieu, ad = son adresse).
+function conditionLieuDansLeScope(scopeFiltre: ScopeFiltre): Prisma.Sql {
+  switch (scopeFiltre.type) {
+    case 'departemental':
+      return Prisma.sql`ad.departement = ANY(${[...scopeFiltre.codes]})`
+    case 'national':
+      return Prisma.sql`TRUE`
+    case 'reseau':
+      return conditionLieuDesStructures(structuresDuReseau(scopeFiltre.id))
+    case 'structure':
+      return conditionLieuDesStructures(Prisma.sql`${scopeFiltre.id}`)
+    case 'structure_et_departements':
+      return Prisma.sql`(
+        ad.departement = ANY(${[...scopeFiltre.codesCoportes]})
+        OR ${conditionLieuDesStructures(Prisma.sql`${scopeFiltre.id}`)}
+      )`
   }
 }
 

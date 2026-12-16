@@ -16,7 +16,13 @@ describe('données groupement loader (#2371)', () => {
       accompagnements_count integer
     )`
     await prisma.$executeRaw`ALTER TABLE coop.activites
-      ADD COLUMN IF NOT EXISTS structure_employeuse_main_id integer`
+      ADD COLUMN IF NOT EXISTS structure_employeuse_main_id integer,
+      ADD COLUMN IF NOT EXISTS structure_id uuid,
+      ADD COLUMN IF NOT EXISTS lieu_code_insee text`
+    await prisma.$executeRaw`CREATE TABLE IF NOT EXISTS coop.lieu_inclusion (
+      id uuid PRIMARY KEY,
+      code_insee text
+    )`
   })
 
   beforeEach(async () => prisma.$queryRaw`START TRANSACTION`)
@@ -66,5 +72,22 @@ describe('données groupement loader (#2371)', () => {
 
     // THEN
     expect(donnees).toMatchObject({ nombreLieux: 0, nombreMediateurs: 0, totalAccompagnements: 0 })
+  })
+
+  it('une structure co-porteuse compte les accompagnements des départements co-portés et de sa structure, pas ceux d’un département où elle est simple membre', async () => {
+    // GIVEN
+    await prisma.$executeRaw`
+      INSERT INTO coop.activites (date, accompagnements_count, structure_employeuse_main_id, lieu_code_insee) VALUES
+        ('2026-06-01', 2, 4901, '75056'), ('2026-06-02', 3, 4902, '05061'), ('2026-06-03', 7, 4902, '26362')
+    `
+
+    // WHEN
+    const donnees = await new PrismaDonneesGroupementLoader().get(
+      { codesCoportes: ['05'], id: 4901, type: 'structure_et_departements' },
+      new Date('2026-06-15T12:00:00Z')
+    )
+
+    // THEN
+    expect(donnees).toMatchObject({ totalAccompagnements: 5 })
   })
 })

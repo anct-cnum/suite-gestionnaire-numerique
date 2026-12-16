@@ -70,6 +70,16 @@ describe('tags coop loader', () => {
       scopeFiltre: { id: STRUCTURE_EMPLOYEUSE, type: 'structure' as const },
     },
     {
+      attendu: [TAG_PASS_NUMERIQUE, TAG_ZONE_RURALE],
+      intention:
+        'gestionnaire structure co-porteuse : les tags des activités du département co-porté et de sa structure, pas ceux d’un autre département',
+      scopeFiltre: {
+        codesCoportes: ['01'],
+        id: AUTRE_STRUCTURE_EMPLOYEUSE,
+        type: 'structure_et_departements' as const,
+      },
+    },
+    {
       attendu: [TAG_ALLER_VERS, TAG_PASS_NUMERIQUE, TAG_QUARTIER_PRIORITAIRE, TAG_ZONE_RURALE],
       intention: 'vue nationale : les tags utilisés sur toutes les activités',
       scopeFiltre: { type: 'national' as const },

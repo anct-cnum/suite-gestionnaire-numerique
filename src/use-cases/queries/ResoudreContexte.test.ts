@@ -70,6 +70,8 @@ describe('résoudre contexte - scopes', () => {
     ])
     expect(contexte.nbGouvernances()).toBe(3)
     expect(contexte.estCoporteur()).toBe(true)
+    expect(contexte.scopeFiltre()).toStrictEqual({ codes: ['01', '38', '69'], type: 'departemental' })
+    expect(contexte.codesDepartementsDuPerimetre()).toStrictEqual(['01', '38', '69'])
   })
 
   it('un gestionnaire région ignore les appartenances de sa structure hors de sa région', async () => {
@@ -486,7 +488,7 @@ describe('résoudre contexte - scopes', () => {
     expect(contexte.scopeFiltre()).toStrictEqual({ codes: ['69'], type: 'departemental' })
   })
 
-  it('scopeFiltre — gestionnaire structure coporteur retourne les codes de ses gouvernances', async () => {
+  it('scopeFiltre — gestionnaire structure coporteur retourne sa structure et les seuls départements co-portés', async () => {
     // GIVEN
     const utilisateur = utilisateurAvecRole('gestionnaire_structure', { structureId: 42 })
     const loader = loaderStub({
@@ -500,7 +502,7 @@ describe('résoudre contexte - scopes', () => {
     const contexte = await resoudreContexte(utilisateur, loader)
 
     // THEN
-    expect(contexte.scopeFiltre()).toStrictEqual({ codes: ['64', '75'], type: 'departemental' })
+    expect(contexte.scopeFiltre()).toStrictEqual({ codesCoportes: ['75'], id: 42, type: 'structure_et_departements' })
   })
 
   it('scopeFiltre — gestionnaire structure membre simple retourne son id de structure', async () => {
@@ -619,7 +621,6 @@ describe('contexte - espace groupement (#2372)', () => {
 
     // THEN
     expect(contexte.scopeFiltre()).toStrictEqual({ codes: ['18', '28'], type: 'departemental' })
-    expect(contexte.scopeLieux()).toStrictEqual({ codes: ['18', '28'], type: 'departemental' })
   })
 
   it('un grand réseau filtre sur ses structures', async () => {
@@ -631,7 +632,6 @@ describe('contexte - espace groupement (#2372)', () => {
 
     // THEN
     expect(contexte.scopeFiltre()).toStrictEqual({ id: 21, type: 'reseau' })
-    expect(contexte.scopeLieux()).toStrictEqual({ id: 21, type: 'reseau' })
   })
 
   it('un gestionnaire sans groupement n’a aucun périmètre, jamais la vue nationale', async () => {
@@ -793,10 +793,10 @@ describe('contexte - gestion des lieux d’inclusion (#1951, ouverte par #1716)'
   })
 })
 
-// Périmètre des écrans lieux (#2092, règle validée par le PO) : un gestionnaire de structure voit les lieux
-// des départements qu'il co-porte ∪ les lieux de sa structure ; être simple membre d'une gouvernance
-// n'ajoute aucun lieu. Les autres écrans (statistiques, aidants, postes, structures) gardent scopeFiltre().
-describe('périmètre des écrans lieux (#2092)', () => {
+// Périmètre de lecture (#2092, MIN-ADR-009) : un gestionnaire de structure voit sa structure ∪ les départements
+// qu'il co-porte, pour les lieux comme pour les structures, aidants, postes, statistiques et tableau de bord ;
+// être simple membre d'une gouvernance n'ajoute rien.
+describe('périmètre de lecture d’un gestionnaire de structure (#2092, #2446)', () => {
   it.each([
     {
       appartenances: [],
@@ -816,7 +816,7 @@ describe('périmètre des écrans lieux (#2092)', () => {
     const contexte = await resoudreContexte(utilisateur, loaderStub({ appartenances }))
 
     // THEN
-    expect(contexte.scopeLieux()).toStrictEqual(attendu)
+    expect(contexte.scopeFiltre()).toStrictEqual(attendu)
   })
 
   it('un gestionnaire département voit les lieux de son département', async () => {
@@ -827,7 +827,7 @@ describe('périmètre des écrans lieux (#2092)', () => {
     const contexte = await resoudreContexte(utilisateur, loaderStub())
 
     // THEN
-    expect(contexte.scopeLieux()).toStrictEqual({ codes: ['05'], type: 'departemental' })
+    expect(contexte.scopeFiltre()).toStrictEqual({ codes: ['05'], type: 'departemental' })
   })
 
   it('un administrateur voit tous les lieux', async () => {
@@ -838,7 +838,7 @@ describe('périmètre des écrans lieux (#2092)', () => {
     const contexte = await resoudreContexte(utilisateur, loaderStub())
 
     // THEN
-    expect(contexte.scopeLieux()).toStrictEqual({ type: 'national' })
+    expect(contexte.scopeFiltre()).toStrictEqual({ type: 'national' })
   })
 
   it('un gestionnaire structure co-porteur voit les lieux du département co-porté et ceux de sa structure', async () => {
@@ -850,7 +850,7 @@ describe('périmètre des écrans lieux (#2092)', () => {
     const contexte = await resoudreContexte(utilisateur, loader)
 
     // THEN
-    expect(contexte.scopeLieux()).toStrictEqual({ codesCoportes: ['05'], id: 42, type: 'structure_et_departements' })
+    expect(contexte.scopeFiltre()).toStrictEqual({ codesCoportes: ['05'], id: 42, type: 'structure_et_departements' })
   })
 
   it('un gestionnaire structure co-porteur d’une gouvernance et membre d’une autre ne voit en plus que le département co-porté', async () => {
@@ -867,6 +867,67 @@ describe('périmètre des écrans lieux (#2092)', () => {
     const contexte = await resoudreContexte(utilisateur, loader)
 
     // THEN
-    expect(contexte.scopeLieux()).toStrictEqual({ codesCoportes: ['05'], id: 42, type: 'structure_et_departements' })
+    expect(contexte.scopeFiltre()).toStrictEqual({ codesCoportes: ['05'], id: 42, type: 'structure_et_departements' })
+  })
+
+  it.each([
+    {
+      appartenances: [
+        { codeDepartement: '05', estCoporteur: true },
+        { codeDepartement: '26', estCoporteur: false },
+      ],
+      attendu: ['05'],
+      intention: 'co-porteur d’une gouvernance et membre d’une autre : le seul département co-porté',
+    },
+    {
+      appartenances: [{ codeDepartement: '26', estCoporteur: false }],
+      attendu: [],
+      intention: 'simple membre : aucun département',
+    },
+    {
+      appartenances: [],
+      attendu: [],
+      intention: 'hors gouvernance : aucun département',
+    },
+  ])('départements du périmètre d’un gestionnaire structure $intention', async ({ appartenances, attendu }) => {
+    // GIVEN
+    const utilisateur = utilisateurAvecRole('gestionnaire_structure', { structureId: 42 })
+
+    // WHEN
+    const contexte = await resoudreContexte(utilisateur, loaderStub({ appartenances }))
+
+    // THEN
+    expect(contexte.codesDepartementsDuPerimetre()).toStrictEqual(attendu)
+  })
+
+  it('départements du périmètre d’un gestionnaire département : le sien, sans les appartenances de sa structure', async () => {
+    // GIVEN
+    const utilisateur = utilisateurAvecRole('gestionnaire_departement', { departementCode: '05', structureId: 42 })
+    const loader = loaderStub({ appartenances: [{ codeDepartement: '26', estCoporteur: true }] })
+
+    // WHEN
+    const contexte = await resoudreContexte(utilisateur, loader)
+
+    // THEN
+    expect(contexte.codesDepartementsDuPerimetre()).toStrictEqual(['05'])
+  })
+
+  it('un gestionnaire structure co-porteur garde ses droits de gouvernance de simple membre', async () => {
+    // GIVEN
+    const utilisateur = utilisateurAvecRole('gestionnaire_structure', { structureId: 42 })
+    const loader = loaderStub({
+      appartenances: [
+        { codeDepartement: '05', estCoporteur: true },
+        { codeDepartement: '26', estCoporteur: false },
+      ],
+    })
+
+    // WHEN
+    const contexte = await resoudreContexte(utilisateur, loader)
+
+    // THEN
+    expect(contexte.peutVoirGouvernance('26')).toBe(true)
+    expect(contexte.codesDepartements()).toStrictEqual(['05', '26'])
+    expect(contexte.nbGouvernances()).toBe(2)
   })
 })

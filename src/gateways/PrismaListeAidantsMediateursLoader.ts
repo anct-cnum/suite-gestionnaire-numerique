@@ -95,13 +95,20 @@ export class PrismaListeAidantsMediateursLoader implements ListeAidantsMediateur
   // Intersection du filtre géographique avec le scope (départements, structure ou réseau, #2372 RG8).
   private buildIntersectionAvecLeScope(filtres: FiltresListeAidants): Prisma.Sql {
     const { anciens, scopeFiltre } = filtres
-    if (scopeFiltre.type === 'departemental') {
-      return Prisma.sql`AND a.departement = ANY(${[...scopeFiltre.codes]})`
+    switch (scopeFiltre.type) {
+      case 'departemental':
+        return Prisma.sql`AND a.departement = ANY(${[...scopeFiltre.codes]})`
+      case 'national':
+        return Prisma.empty
+      case 'reseau':
+      case 'structure':
+        return Prisma.sql`AND ${this.buildConditionPersonneDesStructures(scopeFiltre, anciens)}`
+      case 'structure_et_departements':
+        return Prisma.sql`AND (
+          a.departement = ANY(${[...scopeFiltre.codesCoportes]})
+          OR ${this.buildConditionPersonneDesStructures({ id: scopeFiltre.id, type: 'structure' }, anciens)}
+        )`
     }
-    if (scopeFiltre.type === 'reseau' || scopeFiltre.type === 'structure') {
-      return Prisma.sql`AND ${this.buildConditionPersonneDesStructures(scopeFiltre, anciens)}`
-    }
-    return Prisma.empty
   }
 
   // Étape 1 — Périmètre d'accès : "qui ai-je le droit de voir ?"
@@ -147,35 +154,46 @@ export class PrismaListeAidantsMediateursLoader implements ListeAidantsMediateur
       )`
     }
 
-    if (scopeFiltre.type === 'departemental') {
-      const codesDepartements = [...scopeFiltre.codes]
-      return Prisma.sql`personnes_dans_scope AS (
-        SELECT pe.id
-        FROM min.personne_enrichie pe
-        LEFT JOIN main.structure_administrative s ON s.id = pe.structure_employeuse_id
-        LEFT JOIN main.adresse a ON a.id = s.adresse_id
-        WHERE (pe.est_actuellement_mediateur_en_poste = true OR pe.est_actuellement_aidant_numerique_en_poste = true)
-          AND a.departement = ANY(${codesDepartements})
-          ${filtreActif}
-      )`
+    switch (scopeFiltre.type) {
+      case 'departemental':
+        return Prisma.sql`personnes_dans_scope AS (
+          SELECT pe.id
+          FROM min.personne_enrichie pe
+          LEFT JOIN main.structure_administrative s ON s.id = pe.structure_employeuse_id
+          LEFT JOIN main.adresse a ON a.id = s.adresse_id
+          WHERE (pe.est_actuellement_mediateur_en_poste = true OR pe.est_actuellement_aidant_numerique_en_poste = true)
+            AND a.departement = ANY(${[...scopeFiltre.codes]})
+            ${filtreActif}
+        )`
+      case 'national':
+        return Prisma.sql`personnes_dans_scope AS (
+          SELECT pe.id
+          FROM min.personne_enrichie pe
+          WHERE (pe.est_actuellement_mediateur_en_poste = true OR pe.est_actuellement_aidant_numerique_en_poste = true)
+            ${filtreActif}
+        )`
+      case 'reseau':
+      case 'structure':
+        return Prisma.sql`personnes_dans_scope AS (
+          SELECT pe.id
+          FROM min.personne_enrichie pe
+          WHERE (pe.est_actuellement_mediateur_en_poste = true OR pe.est_actuellement_aidant_numerique_en_poste = true)
+            AND ${this.buildConditionPersonneDesStructures(scopeFiltre, anciens)}
+        )`
+      case 'structure_et_departements':
+        // Mêmes règles que les scopes « departemental » (départements co-portés) et « structure » (sa structure).
+        return Prisma.sql`personnes_dans_scope AS (
+          SELECT pe.id
+          FROM min.personne_enrichie pe
+          LEFT JOIN main.structure_administrative s ON s.id = pe.structure_employeuse_id
+          LEFT JOIN main.adresse a ON a.id = s.adresse_id
+          WHERE (pe.est_actuellement_mediateur_en_poste = true OR pe.est_actuellement_aidant_numerique_en_poste = true)
+            AND (
+              (a.departement = ANY(${[...scopeFiltre.codesCoportes]}) ${filtreActif})
+              OR ${this.buildConditionPersonneDesStructures({ id: scopeFiltre.id, type: 'structure' }, anciens)}
+            )
+        )`
     }
-
-    if (scopeFiltre.type === 'reseau' || scopeFiltre.type === 'structure') {
-      return Prisma.sql`personnes_dans_scope AS (
-        SELECT pe.id
-        FROM min.personne_enrichie pe
-        WHERE (pe.est_actuellement_mediateur_en_poste = true OR pe.est_actuellement_aidant_numerique_en_poste = true)
-          AND ${this.buildConditionPersonneDesStructures(scopeFiltre, anciens)}
-      )`
-    }
-
-    // Scope national : aucune restriction d'accès
-    return Prisma.sql`personnes_dans_scope AS (
-      SELECT pe.id
-      FROM min.personne_enrichie pe
-      WHERE (pe.est_actuellement_mediateur_en_poste = true OR pe.est_actuellement_aidant_numerique_en_poste = true)
-        ${filtreActif}
-    )`
   }
 
   // Étape 2 — Filtres UI : "parmi les personnes accessibles, lesquelles correspondent à la recherche ?"

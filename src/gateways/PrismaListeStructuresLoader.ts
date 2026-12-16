@@ -98,40 +98,12 @@ export class PrismaListeStructuresLoader implements ListeStructuresLoader {
       )`
     }
 
-    if (scopeFiltre.type === 'departemental') {
-      const codesDepartements = [...scopeFiltre.codes]
-      return Prisma.sql`structures_dans_scope AS (
-        SELECT sa.id
-        FROM main.structure_administrative sa
-        LEFT JOIN main.adresse a ON a.id = sa.adresse_id
-        WHERE sa.deleted_at IS NULL
-          AND a.departement = ANY(${codesDepartements})
-      )`
-    }
-
-    if (scopeFiltre.type === 'structure') {
-      return Prisma.sql`structures_dans_scope AS (
-        SELECT sa.id
-        FROM main.structure_administrative sa
-        WHERE sa.deleted_at IS NULL
-          AND sa.id = ${scopeFiltre.id}
-      )`
-    }
-
-    if (scopeFiltre.type === 'reseau') {
-      return Prisma.sql`structures_dans_scope AS (
-        SELECT sa.id
-        FROM main.structure_administrative sa
-        WHERE sa.deleted_at IS NULL
-          AND sa.id IN (${structuresDuReseau(scopeFiltre.id)})
-      )`
-    }
-
-    // Scope national : aucune restriction d'accès
     return Prisma.sql`structures_dans_scope AS (
       SELECT sa.id
       FROM main.structure_administrative sa
+      LEFT JOIN main.adresse a ON a.id = sa.adresse_id
       WHERE sa.deleted_at IS NULL
+        ${intersectionStructuresAvecLeScope(scopeFiltre)}
     )`
   }
 
@@ -314,6 +286,7 @@ interface StructureQueryResult {
   typologie: null | string
 }
 
+// Périmètre d'accès (alias sa = structure, a = son adresse), seul ou recoupé avec le filtre géographique.
 function intersectionStructuresAvecLeScope(scopeFiltre: FiltresListeStructures['scopeFiltre']): Prisma.Sql {
   switch (scopeFiltre.type) {
     case 'departemental':
@@ -324,5 +297,7 @@ function intersectionStructuresAvecLeScope(scopeFiltre: FiltresListeStructures['
       return Prisma.sql`AND sa.id IN (${structuresDuReseau(scopeFiltre.id)})`
     case 'structure':
       return Prisma.sql`AND sa.id = ${scopeFiltre.id}`
+    case 'structure_et_departements':
+      return Prisma.sql`AND (a.departement = ANY(${[...scopeFiltre.codesCoportes]}) OR sa.id = ${scopeFiltre.id})`
   }
 }
