@@ -2,6 +2,36 @@ import prisma from '../../prisma/prismaClient'
 import { StructureLoader, StructuresReadModel } from '../use-cases/queries/RechercherLesStructures'
 
 export class PrismaStructureLoader implements StructureLoader {
+  // Structure retrouvée par son SIRET, comme à l'ajout d'un membre, avec ses contacts existants.
+  async contactsExistantsParSiret(siret: string): Promise<ContactsExistantsDeLaStructure | null> {
+    const structure = await prisma.main_structure_administrative.findFirst({
+      orderBy: { id: 'asc' },
+      select: { id: true },
+      where: { siret },
+    })
+
+    if (!structure) {
+      return null
+    }
+
+    const contactStructures = await prisma.contact_structure_administrative.findMany({
+      include: { contact: true },
+      orderBy: { contact_id: 'asc' },
+      where: { structure_administrative_id: structure.id },
+    })
+
+    return {
+      contacts: contactStructures.map(({ contact }) => ({
+        email: contact.email,
+        fonction: contact.fonction,
+        id: contact.id,
+        nom: contact.nom,
+        prenom: contact.prenom,
+      })),
+      structureId: structure.id,
+    }
+  }
+
   async structures(match: string): Promise<StructuresReadModel> {
     return this.#rechercheFlexible(match)
   }
@@ -144,4 +174,17 @@ type RawResult = Readonly<{
   is_fne: boolean
   is_membre: boolean
   nom: string
+}>
+
+type ContactsExistantsDeLaStructure = Readonly<{
+  contacts: ReadonlyArray<
+    Readonly<{
+      email: string
+      fonction: string
+      id: number
+      nom: string
+      prenom: string
+    }>
+  >
+  structureId: number
 }>

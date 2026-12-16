@@ -13,9 +13,20 @@ import {
   ListeAidantsMediateursLoader,
   ListeAidantsMediateursReadModel,
 } from '@/use-cases/queries/RecupererListeAidantsMediateurs'
+import { ScopeFiltre } from '@/use-cases/queries/ResoudreContexte'
 import { ErrorReadModel } from '@/use-cases/queries/shared/ErrorReadModel'
 
 export class PrismaListeAidantsMediateursLoader implements ListeAidantsMediateursLoader {
+  // Aidant de la liste d'un utilisateur, anciens compris puisque la liste propose de les afficher : même
+  // périmètre que la liste, pour que lire une fiche et la trouver dans sa liste ne divergent jamais (MIN-ADR-009).
+  async estDansLaListe(aidantId: number, scopeFiltre: ScopeFiltre): Promise<boolean> {
+    const aidants = await prisma.$queryRaw<ReadonlyArray<Readonly<{ id: number }>>>`
+      WITH ${this.buildScopeCte({ anciens: true, scopeFiltre })}
+      SELECT id FROM personnes_dans_scope WHERE id = ${aidantId}
+    `
+    return aidants.length > 0
+  }
+
   async get(filtres: FiltresListeAidants): Promise<ErrorReadModel | ListeAidantsMediateursReadModel> {
     try {
       const { pagination } = filtres
@@ -93,7 +104,7 @@ export class PrismaListeAidantsMediateursLoader implements ListeAidantsMediateur
   }
 
   // Intersection du filtre géographique avec le scope (départements, structure ou réseau, #2372 RG8).
-  private buildIntersectionAvecLeScope(filtres: FiltresListeAidants): Prisma.Sql {
+  private buildIntersectionAvecLeScope(filtres: PerimetreListeAidants): Prisma.Sql {
     const { anciens, scopeFiltre } = filtres
     switch (scopeFiltre.type) {
       case 'departemental':
@@ -114,7 +125,7 @@ export class PrismaListeAidantsMediateursLoader implements ListeAidantsMediateur
   // Étape 1 — Périmètre d'accès : "qui ai-je le droit de voir ?"
   // Le filtre géographique explicite (UI) prend le pas sur le scope, mais reste intersecté
   // avec lui (défense en profondeur — décision PO #1279, #2372 RG8).
-  private buildScopeCte(filtres: FiltresListeAidants): Prisma.Sql {
+  private buildScopeCte(filtres: PerimetreListeAidants): Prisma.Sql {
     const { anciens, geographique, scopeFiltre } = filtres
     const filtreActif = this.buildFiltreActif(anciens)
 
@@ -472,6 +483,8 @@ export class PrismaListeAidantsMediateursLoader implements ListeAidantsMediateur
     return Number(result[0]?.total ?? 0)
   }
 }
+
+type PerimetreListeAidants = Pick<FiltresListeAidants, 'anciens' | 'geographique' | 'scopeFiltre'>
 
 const labelsREMN = ['CCP2', 'CCP2 & CCP3']
 

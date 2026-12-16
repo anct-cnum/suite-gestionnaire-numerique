@@ -19,6 +19,7 @@ export class AjouterUnMembre implements CommandHandler<Command> {
   readonly #banGeocodingGateway: BanGeocodingGateway
   readonly #gouvernanceRepository: GouvernanceRepository
   readonly #membreRepository: MembreRepository
+  readonly #structureLisibleLoader: StructureLisibleLoader
   readonly #structureRepository: StructureRepository
   readonly #transactionRepository: TransactionRepository
   readonly #utilisateurRepository: UtilisateurRepository
@@ -29,7 +30,8 @@ export class AjouterUnMembre implements CommandHandler<Command> {
     membreRepository: MembreRepository,
     structureRepository: StructureRepository,
     transactionRepository: TransactionRepository,
-    banGeocodingGateway: BanGeocodingGateway
+    banGeocodingGateway: BanGeocodingGateway,
+    structureLisibleLoader: StructureLisibleLoader
   ) {
     this.#utilisateurRepository = utilisateurRepository
     this.#gouvernanceRepository = gouvernanceRepository
@@ -37,6 +39,7 @@ export class AjouterUnMembre implements CommandHandler<Command> {
     this.#structureRepository = structureRepository
     this.#transactionRepository = transactionRepository
     this.#banGeocodingGateway = banGeocodingGateway
+    this.#structureLisibleLoader = structureLisibleLoader
   }
 
   async handle(command: Command): ResultAsync<Failure> {
@@ -46,6 +49,10 @@ export class AjouterUnMembre implements CommandHandler<Command> {
 
     if (!gouvernance.peutEtreGereePar(gestionnaire)) {
       return 'gestionnaireNePeutPasAjouterDeMembreDansLaGouvernance'
+    }
+
+    if (!(await this.#peutModifierLesContactsExistants(command))) {
+      return 'contactsDeLaStructureNonModifiables'
     }
 
     // Enrichir l'adresse via l'API BAN avant la transaction
@@ -113,9 +120,27 @@ export class AjouterUnMembre implements CommandHandler<Command> {
 
     return 'OK'
   }
+
+  // Les contacts existants d'une structure que le gestionnaire ne peut pas lire (MIN-ADR-009) ne sont ni
+  // modifiés ni supprimés ; il peut toujours lui en ajouter.
+  async #peutModifierLesContactsExistants(command: Command): Promise<boolean> {
+    if (command.contacts === undefined) {
+      return true
+    }
+    const { aModifier, aSupprimer } = command.contacts
+    if (aModifier.length === 0 && aSupprimer.length === 0) {
+      return true
+    }
+    const structureExistante = await this.#structureRepository.getBySiret(command.entreprise.siret)
+    return structureExistante === null || this.#structureLisibleLoader.estLisible(structureExistante.state.uid.value)
+  }
 }
 
-type Failure = 'gestionnaireNePeutPasAjouterDeMembreDansLaGouvernance'
+export interface StructureLisibleLoader {
+  estLisible(structureId: number): Promise<boolean>
+}
+
+type Failure = 'contactsDeLaStructureNonModifiables' | 'gestionnaireNePeutPasAjouterDeMembreDansLaGouvernance'
 
 type Command = Readonly<{
   contact?: ChoixContactData

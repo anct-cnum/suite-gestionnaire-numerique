@@ -159,6 +159,54 @@ describe('route export CSV des contacts des membres', () => {
     ])
   })
 
+  it.each(['supprime', 'inconnu', 'CONFIRME'])(
+    'devrait retourner une erreur 400 quand le statut demandé (%s) n’est pas proposé par l’écran',
+    async (statut) => {
+      // GIVEN
+      vi.spyOn(ssoGateway, 'getSession').mockResolvedValueOnce({ user: {} as ssoGateway.Profile })
+      vi.spyOn(ssoGateway, 'getSessionUtilisateurId').mockResolvedValueOnce(1)
+      vi.spyOn(PrismaUtilisateurLoader.prototype, 'findById').mockResolvedValueOnce(utilisateurReadModelFactory())
+      const spiedFindMany = vi.spyOn(prisma.gouvernanceRecord, 'findMany')
+
+      // WHEN
+      const result = await GET(
+        creerRequete([
+          ['codeDepartement', '69'],
+          ['statut', statut],
+        ])
+      )
+
+      // THEN
+      expect(result.status).toBe(400)
+      await expect(result.json()).resolves.toStrictEqual({ error: 'Statut invalide' })
+      expect(spiedFindMany).not.toHaveBeenCalled()
+    }
+  )
+
+  it.each([
+    { attendu: { statut: 'candidat' }, statut: 'candidat' },
+    { attendu: { statut: 'confirme' }, statut: 'confirme' },
+    { attendu: { statut: { in: ['candidat', 'confirme'] } }, statut: '' },
+  ])('devrait exporter les membres au statut « $statut » proposé par l’écran', async ({ attendu, statut }) => {
+    // GIVEN
+    vi.spyOn(ssoGateway, 'getSession').mockResolvedValueOnce({ user: {} as ssoGateway.Profile })
+    vi.spyOn(ssoGateway, 'getSessionUtilisateurId').mockResolvedValueOnce(1)
+    vi.spyOn(PrismaUtilisateurLoader.prototype, 'findById').mockResolvedValueOnce(utilisateurReadModelFactory())
+    const spiedFindMany = vi.spyOn(prisma.gouvernanceRecord, 'findMany').mockResolvedValueOnce([])
+
+    // WHEN
+    const result = await GET(
+      creerRequete([
+        ['codeDepartement', '69'],
+        ['statut', statut],
+      ])
+    )
+
+    // THEN
+    expect(result.status).toBe(200)
+    expect(spiedFindMany.mock.calls[0][0]?.include?.membres).toMatchObject({ where: attendu })
+  })
+
   it('devrait retourner une erreur 500 quand la récupération échoue', async () => {
     // GIVEN
     vi.spyOn(ssoGateway, 'getSession').mockResolvedValueOnce({ user: {} as ssoGateway.Profile })

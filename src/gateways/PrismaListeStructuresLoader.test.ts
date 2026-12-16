@@ -9,6 +9,7 @@ import {
   ListeStructuresReadModel,
   StructureListeReadModel,
 } from '@/use-cases/queries/RecupererListeStructures'
+import { ScopeFiltre } from '@/use-cases/queries/ResoudreContexte'
 
 describe('liste structures loader', () => {
   beforeAll(async () => {
@@ -357,6 +358,97 @@ describe('liste structures loader', () => {
       // THEN
       const structuresExport = structures as Array<StructureListeReadModel>
       expect(structuresExport.map((structure) => structure.nom)).toStrictEqual(['Alpha', 'Bravo', 'Charlie'])
+    })
+  })
+
+  // Lire la fiche d'une structure = la trouver dans sa liste : même périmètre que la liste (MIN-ADR-009).
+  describe('structure dans la liste', () => {
+    it.each<Readonly<{ attendu: boolean; intention: string; scopeFiltre: ScopeFiltre; structureId: number }>>([
+      { attendu: true, intention: 'national : une structure', scopeFiltre: { type: 'national' }, structureId: 2 },
+      {
+        attendu: false,
+        intention: 'national : une structure supprimée',
+        scopeFiltre: { type: 'national' },
+        structureId: 6,
+      },
+      {
+        attendu: true,
+        intention: 'départemental : une structure du département',
+        scopeFiltre: { codes: ['05'], type: 'departemental' },
+        structureId: 2,
+      },
+      {
+        attendu: false,
+        intention: 'départemental : une structure d’un autre département',
+        scopeFiltre: { codes: ['05'], type: 'departemental' },
+        structureId: 3,
+      },
+      {
+        attendu: false,
+        intention: 'départemental sans département : aucune structure',
+        scopeFiltre: { codes: [], type: 'departemental' },
+        structureId: 2,
+      },
+      {
+        attendu: true,
+        intention: 'structure : sa structure',
+        scopeFiltre: { id: 1, type: 'structure' },
+        structureId: 1,
+      },
+      {
+        attendu: false,
+        intention: 'structure : une autre structure de son département',
+        scopeFiltre: { id: 1, type: 'structure' },
+        structureId: 4,
+      },
+      {
+        attendu: true,
+        intention: 'co-porteuse : sa structure hors des départements co-portés',
+        scopeFiltre: { codesCoportes: ['05'], id: 1, type: 'structure_et_departements' },
+        structureId: 1,
+      },
+      {
+        attendu: true,
+        intention: 'co-porteuse : une structure d’un département co-porté',
+        scopeFiltre: { codesCoportes: ['05'], id: 1, type: 'structure_et_departements' },
+        structureId: 2,
+      },
+      {
+        attendu: false,
+        intention: 'co-porteuse : une structure d’un département où elle est simple membre',
+        scopeFiltre: { codesCoportes: ['05'], id: 1, type: 'structure_et_departements' },
+        structureId: 3,
+      },
+      {
+        attendu: true,
+        intention: 'réseau : une structure rattachée',
+        scopeFiltre: { id: 21, type: 'reseau' },
+        structureId: 5,
+      },
+      {
+        attendu: false,
+        intention: 'réseau : une structure non rattachée',
+        scopeFiltre: { id: 21, type: 'reseau' },
+        structureId: 4,
+      },
+    ])('$intention → $attendu', async ({ attendu, scopeFiltre, structureId }) => {
+      // GIVEN
+      await creerUneStructure({ departementCode: '75', id: 1, nom: 'Ma structure' })
+      await creerUneStructure({ departementCode: '05', id: 2, nom: 'Structure des Hautes-Alpes' })
+      await creerUneStructure({ departementCode: '26', id: 3, nom: 'Structure de la Drôme' })
+      await creerUneStructure({ departementCode: '75', id: 4, nom: 'Autre structure de Paris' })
+      await creerUneStructure({ departementCode: '69', id: 5, nom: 'Structure du réseau' })
+      await creerUneStructure({ deleted_at: epochTime, departementCode: '05', id: 6, nom: 'Structure supprimée' })
+      await creerUnGroupement({ id: 21, nom: 'Réseau', type: 'grand_reseau' })
+      await prisma.groupementStructureRecord.create({
+        data: { groupementId: 21, origine: 'import', structureAdministrativeId: 5 },
+      })
+
+      // WHEN
+      const estDansLaListe = await new PrismaListeStructuresLoader().estDansLaListe(structureId, scopeFiltre)
+
+      // THEN
+      expect(estDansLaListe).toBe(attendu)
     })
   })
 })

@@ -10,9 +10,20 @@ import {
   ListeStructuresReadModel,
   StructureListeReadModel,
 } from '@/use-cases/queries/RecupererListeStructures'
+import { ScopeFiltre } from '@/use-cases/queries/ResoudreContexte'
 import { ErrorReadModel } from '@/use-cases/queries/shared/ErrorReadModel'
 
 export class PrismaListeStructuresLoader implements ListeStructuresLoader {
+  // Structure de la liste d'un utilisateur : même périmètre que la liste, pour que lire une fiche et la
+  // trouver dans sa liste ne divergent jamais (MIN-ADR-009).
+  async estDansLaListe(structureId: number, scopeFiltre: ScopeFiltre): Promise<boolean> {
+    const structures = await prisma.$queryRaw<ReadonlyArray<Readonly<{ id: number }>>>`
+      WITH ${this.buildScopeCte({ scopeFiltre })}
+      SELECT id FROM structures_dans_scope WHERE id = ${structureId}
+    `
+    return structures.length > 0
+  }
+
   async get(filtres: FiltresListeStructures): Promise<ErrorReadModel | ListeStructuresReadModel> {
     try {
       const { pagination } = filtres
@@ -63,7 +74,7 @@ export class PrismaListeStructuresLoader implements ListeStructuresLoader {
   // Étape 1 — Périmètre d'accès : "quelles structures ai-je le droit de voir ?"
   // Le filtre géographique explicite (UI) prend le pas sur le scope, mais reste intersecté
   // avec lui (défense en profondeur — décision PO #1279) : départements, structure ou réseau (#2372 RG8).
-  private buildScopeCte(filtres: FiltresListeStructures): Prisma.Sql {
+  private buildScopeCte(filtres: Pick<FiltresListeStructures, 'geographique' | 'scopeFiltre'>): Prisma.Sql {
     const { geographique, scopeFiltre } = filtres
 
     if (geographique) {

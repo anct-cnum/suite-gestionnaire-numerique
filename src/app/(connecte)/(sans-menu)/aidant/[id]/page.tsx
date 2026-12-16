@@ -1,6 +1,8 @@
 import { Metadata } from 'next'
+import { forbidden } from 'next/navigation'
 import { ReactElement } from 'react'
 
+import { peutLireLAidant } from '@/app/api/actions/shared/peutLireLAidant'
 import AidantDetails from '@/components/AidantDetails/AidantDetails'
 import { ErrorViewModel } from '@/components/shared/ErrorViewModel'
 import FilAriane from '@/components/vitrine/FilAriane/FilAriane'
@@ -17,6 +19,10 @@ export const metadata: Metadata = {
 
 async function AidantPage({ params }: Props): Promise<ReactElement> {
   const { id } = await params
+
+  if (!(await peutLireLAidant(id))) {
+    forbidden()
+  }
 
   // Vérifier si la récupération a échoué
   function isError(data: unknown): data is ErrorViewModel {
