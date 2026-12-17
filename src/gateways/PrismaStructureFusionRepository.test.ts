@@ -1,7 +1,8 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { PrismaStructureFusionRepository } from './PrismaStructureFusionRepository'
 import {
+  creerSchemaCoopPostBascule,
   creerUnDepartement,
   creerUneGouvernance,
   creerUnePersonne,
@@ -10,6 +11,7 @@ import {
   creerUneStructure,
   creerUnGroupement,
   creerUnMembre,
+  referencesCoopVers,
 } from './testHelper'
 import prisma from '../../prisma/prismaClient'
 
@@ -34,7 +36,10 @@ describe('fusion de structures (repository Prisma)', () => {
   // pendant qu'un autre fichier (loader statistiques, données structure) utilise ces tables.
   beforeAll(async () => prisma.$queryRaw`SELECT pg_advisory_lock(420001)::text`)
 
-  afterEach(nettoyer)
+  afterEach(async () => {
+    vi.restoreAllMocks()
+    await nettoyer()
+  })
 
   afterAll(async () => prisma.$queryRaw`SELECT pg_advisory_unlock(420001)`)
 
@@ -203,7 +208,7 @@ describe('fusion de structures (repository Prisma)', () => {
       nom: 'ABSORBEE',
       siret: '99002100000002',
     })
-    await creerSchemaCoopPostBascule()
+    await creerSchemaCoopPostBascule(ABSORBEE)
 
     // WHEN
     const result = await fusionner()
@@ -228,7 +233,7 @@ describe('fusion de structures (repository Prisma)', () => {
       nom: 'ABSORBEE',
       siret: '99002100000002',
     })
-    await creerSchemaCoopPostBascule()
+    await creerSchemaCoopPostBascule(ABSORBEE)
     await refuserLesEcrituresSurLesActivitesCoop()
 
     // WHEN
@@ -241,6 +246,26 @@ describe('fusion de structures (repository Prisma)', () => {
     })
     await expect(estSupprimee(ABSORBEE)).resolves.toBe(false)
     await expect(referencesCoopVers(ABSORBEE)).resolves.toStrictEqual({ activites: 2, employesStructures: 1 })
+  })
+
+  it('accorde à la transaction un délai au-delà des 5 s par défaut de Prisma (repointage coop lent en prod)', async () => {
+    // GIVEN deux structures à fusionner ; en prod, les triggers des compteurs coop déclenchés par le
+    // repointage de milliers d'activités ont porté la transaction à 13 s.
+    await seedBase()
+    await creerUneStructure({ id: SURVIVANTE, nom: 'SURVIVANTE', siret: '99002100000001' })
+    await creerUneStructure({
+      denomination_antenne: 'Antenne absorbée',
+      id: ABSORBEE,
+      nom: 'ABSORBEE',
+      siret: '99002100000002',
+    })
+    const transaction = vi.spyOn(prisma, '$transaction')
+
+    // WHEN
+    await fusionner()
+
+    // THEN
+    expect(transaction).toHaveBeenCalledWith(expect.any(Function), { timeout: 300_000 })
   })
 
   it('retourne structureIntrouvable quand la survivante n’existe pas', async () => {
@@ -309,20 +334,6 @@ async function estSupprimee(id: number): Promise<boolean> {
   return structure?.deleted_at != null
 }
 
-// Simule le schéma coop post-bascule ADR-002 (colonnes int dual-write) : tables minimales sans FK
-// (les vraies vivent côté coop) — seules les colonnes détectées par le repointage comptent.
-async function creerSchemaCoopPostBascule(): Promise<void> {
-  await prisma.$executeRaw`CREATE SCHEMA IF NOT EXISTS coop`
-  // D'autres tests (PrismaStatistiquesCoopLoader, PrismaDonneesStructureLoader) matérialisent aussi
-  // coop.activites, avec une autre forme (id uuid) : on repart de tables propres quel que soit l'ordre.
-  await prisma.$executeRaw`DROP TABLE IF EXISTS coop.activites CASCADE`
-  await prisma.$executeRaw`DROP TABLE IF EXISTS coop.employes_structures CASCADE`
-  await prisma.$executeRaw`CREATE TABLE coop.activites (id serial PRIMARY KEY, structure_employeuse_main_id integer)`
-  await prisma.$executeRaw`CREATE TABLE coop.employes_structures (id serial PRIMARY KEY, structure_main_id integer)`
-  await prisma.$executeRaw`INSERT INTO coop.activites (structure_employeuse_main_id) VALUES (${ABSORBEE}), (${ABSORBEE})`
-  await prisma.$executeRaw`INSERT INTO coop.employes_structures (structure_main_id) VALUES (${ABSORBEE})`
-}
-
 async function refuserLesEcrituresSurLesActivitesCoop(): Promise<void> {
   await prisma.$executeRaw`
     CREATE FUNCTION coop.refuser_ecriture() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -343,17 +354,6 @@ async function dernierAuditEchoue(): Promise<Record<string, unknown> | undefined
     ORDER BY id DESC LIMIT 1
   `
   return lignes.at(0)
-}
-
-async function referencesCoopVers(structureId: number): Promise<Record<string, number>> {
-  const lignes = await prisma.$queryRaw<Array<{ activites: bigint; employes: bigint }>>`
-    SELECT
-      (SELECT count(*) FROM coop.activites WHERE structure_employeuse_main_id = ${structureId}) AS activites,
-      (SELECT count(*) FROM coop.employes_structures WHERE structure_main_id = ${structureId}) AS employes
-  `
-  const ligne = lignes[0]
-
-  return { activites: Number(ligne.activites), employesStructures: Number(ligne.employes) }
 }
 
 async function dernierAuditReussi(): Promise<Record<string, unknown> | undefined> {

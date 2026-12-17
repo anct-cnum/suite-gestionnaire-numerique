@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { PrismaStructureTransfertRepository } from './PrismaStructureTransfertRepository'
 import {
+  creerSchemaCoopPostBascule,
   creerUnContact,
   creerUnDepartement,
   creerUneGouvernance,
@@ -11,6 +12,7 @@ import {
   creerUneStructure,
   creerUnMembre,
   creerUnUtilisateur,
+  referencesCoopVers,
 } from './testHelper'
 import prisma from '../../prisma/prismaClient'
 import { NotionCle } from '@/use-cases/commands/TransfererNotionsStructure'
@@ -30,7 +32,17 @@ const TP_ID_CIBLE = 880012
 let personnesCreees: Array<number> = []
 
 describe('transfert des notions d’une structure (repository Prisma)', () => {
-  afterEach(nettoyer)
+  // Sérialise les fichiers de tests qui matérialisent le schéma coop (verrou tenu par la connexion
+  // unique du worker, connection_limit=1) : le DROP SCHEMA de nettoyer() ne doit pas s'exécuter
+  // pendant qu'un autre fichier utilise ces tables.
+  beforeAll(async () => prisma.$queryRaw`SELECT pg_advisory_lock(420001)::text`)
+
+  afterEach(async () => {
+    vi.restoreAllMocks()
+    await nettoyer()
+  })
+
+  afterAll(async () => prisma.$queryRaw`SELECT pg_advisory_unlock(420001)`)
 
   it('transfère les notions portées, déplace les ids scalaires, vide la source et la soft-delete', async () => {
     // GIVEN une source portant les 6 notions (idposte/coop/ac via affectations + ids scalaires).
@@ -161,6 +173,84 @@ describe('transfert des notions d’une structure (repository Prisma)', () => {
     await expect(transfert).rejects.toThrow('connexion à la base perdue')
   })
 
+  it('repointe les activités coop de la source vers la cible quand la notion coop est transférée', async () => {
+    // GIVEN une source portant la notion coop et des activités coop (schéma post-bascule ADR-002).
+    await seedBase()
+    await creerUneStructure({ id: SOURCE, nom: 'Structure transfert notions source', siret: '99001100000001' })
+    await creerUneStructure({ id: CIBLE, nom: 'Structure transfert notions cible', siret: '99001100000002' })
+    await affecter(SOURCE, 'coop')
+    await creerSchemaCoopPostBascule(SOURCE)
+
+    // WHEN
+    const result = await transferer(['coop'])
+
+    // THEN les activités suivent les médiateurs, et le repointage est tracé dans le journal.
+    expect(result).toBe('OK')
+    await expect(referencesCoopVers(CIBLE)).resolves.toStrictEqual({ activites: 2, employesStructures: 1 })
+    await expect(referencesCoopVers(SOURCE)).resolves.toStrictEqual({ activites: 0, employesStructures: 0 })
+    await expect(dernierAudit()).resolves.toMatchObject({
+      moved_identifiers: { coop_activites_repointees: 2, coop_employes_structures_repointes: 1 },
+    })
+  })
+
+  it('repointe par lots toutes les activités coop quand elles dépassent la taille d’un lot', async () => {
+    // GIVEN une source portant 2 502 activités coop : en une seule instruction, les triggers des
+    // compteurs coop ont un coût non linéaire (plus de 2 min pour 56 000 activités).
+    await seedBase()
+    await creerUneStructure({ id: SOURCE, nom: 'Structure transfert notions source', siret: '99001100000001' })
+    await creerUneStructure({ id: CIBLE, nom: 'Structure transfert notions cible', siret: '99001100000002' })
+    await affecter(SOURCE, 'coop')
+    await creerSchemaCoopPostBascule(SOURCE)
+    await prisma.$executeRaw`
+      INSERT INTO coop.activites (structure_employeuse_main_id) SELECT ${SOURCE} FROM generate_series(1, 2500)
+    `
+    await compterLesLignesParInstruction()
+
+    // WHEN
+    const result = await transferer(['coop'])
+
+    // THEN aucune instruction ne dépasse un lot, et toutes les activités sont repointées.
+    expect(result).toBe('OK')
+    await expect(lignesParInstruction()).resolves.toStrictEqual([1000, 1000, 502])
+    await expect(referencesCoopVers(CIBLE)).resolves.toStrictEqual({ activites: 2502, employesStructures: 1 })
+    await expect(referencesCoopVers(SOURCE)).resolves.toStrictEqual({ activites: 0, employesStructures: 0 })
+    await expect(dernierAudit()).resolves.toMatchObject({ moved_identifiers: { coop_activites_repointees: 2502 } })
+  })
+
+  it('laisse les activités coop sur la source quand la notion coop n’est pas transférée', async () => {
+    // GIVEN une source portant un contact, la notion coop et des activités coop.
+    await seedBase()
+    await creerUneStructure({ id: SOURCE, nom: 'Structure transfert notions source', siret: '99001100000001' })
+    await creerUneStructure({ id: CIBLE, nom: 'Structure transfert notions cible', siret: '99001100000002' })
+    await lierContact(SOURCE)
+    await affecter(SOURCE, 'coop')
+    await creerSchemaCoopPostBascule(SOURCE)
+
+    // WHEN
+    const result = await transferer(['contacts'])
+
+    // THEN
+    expect(result).toBe('OK')
+    await expect(referencesCoopVers(SOURCE)).resolves.toStrictEqual({ activites: 2, employesStructures: 1 })
+    await expect(referencesCoopVers(CIBLE)).resolves.toStrictEqual({ activites: 0, employesStructures: 0 })
+  })
+
+  it('accorde à la transaction un délai au-delà des 5 s par défaut de Prisma (repointage coop lent en prod)', async () => {
+    // GIVEN deux structures ; le repointage des activités coop (triggers des compteurs coop) peut
+    // dépasser les 5 s par défaut, comme la fusion en prod (13 s).
+    await seedBase()
+    await creerUneStructure({ id: SOURCE, nom: 'Structure transfert notions source', siret: '99001100000001' })
+    await creerUneStructure({ id: CIBLE, nom: 'Structure transfert notions cible', siret: '99001100000002' })
+    await lierContact(SOURCE)
+    const transaction = vi.spyOn(prisma, '$transaction')
+
+    // WHEN
+    await transferer(['contacts'])
+
+    // THEN
+    expect(transaction).toHaveBeenCalledWith(expect.any(Function), { timeout: 300_000 })
+  })
+
   it('retourne structureIntrouvable quand une structure n’existe pas', async () => {
     // GIVEN seule la source existe.
     await seedBase()
@@ -240,7 +330,43 @@ async function nombreAudits(): Promise<number> {
   return Number(lignes.at(0)?.total ?? 0)
 }
 
+// Trace le nombre de lignes de chaque UPDATE sur coop.activites, comme le voient les triggers des
+// compteurs coop (par instruction, tables de transition).
+async function compterLesLignesParInstruction(): Promise<void> {
+  await prisma.$executeRaw`CREATE TABLE coop.lignes_par_instruction (id serial PRIMARY KEY, lignes integer)`
+  await prisma.$executeRaw`
+    CREATE FUNCTION coop.compter_les_lignes() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      INSERT INTO coop.lignes_par_instruction (lignes) SELECT count(*) FROM nouvelles;
+      RETURN NULL;
+    END $$
+  `
+  await prisma.$executeRaw`
+    CREATE TRIGGER compter_les_lignes AFTER UPDATE ON coop.activites REFERENCING NEW TABLE AS nouvelles
+    FOR EACH STATEMENT EXECUTE FUNCTION coop.compter_les_lignes()
+  `
+}
+
+async function lignesParInstruction(): Promise<ReadonlyArray<number>> {
+  const lignes = await prisma.$queryRaw<Array<{ lignes: number }>>`
+    SELECT lignes FROM coop.lignes_par_instruction WHERE lignes > 0 ORDER BY id
+  `
+  return lignes.map(({ lignes }) => lignes)
+}
+
+async function dernierAudit(): Promise<Record<string, unknown> | undefined> {
+  const lignes = await prisma.$queryRaw<Array<Record<string, unknown>>>`
+    SELECT moved_identifiers FROM audit.structure_merge_log
+    WHERE dag_id = 'min-ui-transfert' AND loser_id = ${SOURCE}
+    ORDER BY id DESC LIMIT 1
+  `
+  return lignes.at(0)
+}
+
 async function nettoyer(): Promise<void> {
+  // On supprime le schéma coop matérialisé : les autres fichiers de tests qui l'utilisent le
+  // recréent dans leur beforeAll.
+  await prisma.$executeRaw`DROP SCHEMA IF EXISTS coop CASCADE`
   await prisma.$executeRaw`
     DELETE FROM audit.structure_merge_log WHERE dag_id = 'min-ui-transfert' AND loser_id IN (${SOURCE}, ${CIBLE})
   `

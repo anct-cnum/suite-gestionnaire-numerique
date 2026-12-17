@@ -2,17 +2,20 @@ import { journaliserDeleteBrut, journaliserUpdateBrut, selectionLigne } from './
 import { Prisma } from '../../../prisma/generated/client'
 import { NotionCle } from '@/use-cases/commands/TransfererNotionsStructure'
 
+const TAILLE_DU_LOT_COOP = 1000
+
 // Les 5 notions transférables — une fusion = déplacer la totalité.
 export const TOUTES_NOTIONS: ReadonlyArray<NotionCle> = ['aidantsConnect', 'contacts', 'coop', 'idposte', 'membre']
 
 // Cœur transactionnel partagé entre le transfert (sous-ensemble de notions) et la fusion (les 6).
-// Charge les structures, applique les gardes C1/C2 puis les mutations des notions choisies. Ne gère
+// Charge les structures, applique les gardes C1/C2 puis les mutations des notions choisies, et
+// renvoie les compteurs de références coop repointées (à tracer dans le journal). Ne gère
 // NI la transaction (fournie par l'appelant), NI le soft-delete, NI l'audit, NI le balayage résiduel
 // — laissés à chaque repository selon sa sémantique.
 export async function deplacerNotionsDansTransaction(
   tx: Prisma.TransactionClient,
   deplacement: Deplacement
-): Promise<'OK' | DeplacementFailure> {
+): Promise<DeplacementFailure | NotionsDeplacees> {
   const { idCible, idSource, notions } = deplacement
   function choisi(notion: NotionCle): boolean {
     return notions.includes(notion)
@@ -41,9 +44,7 @@ export async function deplacerNotionsDansTransaction(
   if (choisi('contacts')) {
     await transfererContacts(tx, idSource, idCible)
   }
-  if (choisi('coop')) {
-    await transfererCoop(tx, idSource, idCible, source, cible)
-  }
+  const referencesCoop = choisi('coop') ? await transfererCoop(tx, idSource, idCible, source, cible) : {}
   if (choisi('idposte')) {
     await transfererIdposte(tx, idSource, idCible, source)
   }
@@ -51,7 +52,7 @@ export async function deplacerNotionsDansTransaction(
     await transfererAidantsConnect(tx, idSource, idCible, source)
   }
 
-  return 'OK'
+  return { referencesCoop }
 }
 
 // La source ne porte plus rien = 0 ligne sur les 6 FK ET 0 id scalaire sortant (coop/tp/ac). Les
@@ -109,6 +110,12 @@ async function miseAJourStructure(
 }
 
 type DeplacementFailure = 'collisionIdentifiantSource' | 'collisionMembreGouvernance' | 'structureIntrouvable'
+
+type NotionsDeplacees = Readonly<{
+  referencesCoop: ReferencesCoopRepointees
+}>
+
+type ReferencesCoopRepointees = Readonly<Record<string, number>>
 
 type Deplacement = Readonly<{
   idCible: number
@@ -264,19 +271,32 @@ async function transfererContacts(tx: Prisma.TransactionClient, idSource: number
   )
 }
 
-// L'uuid coop de la source est transféré si la cible n'en porte pas (le resync pré-bascule suit la
-// cible), sinon ABANDONNÉ (mis à NULL, sans échec) : la cible garde le sien, l'uuid perdu est tracé
-// par la fusion dans moved_identifiers. ⚠️ À ne déployer qu'avec le décommissionnement de la
-// branche SA du coop-dag : tant qu'il tourne, un uuid abandonné ferait recréer la structure au run
-// suivant (lookup par structure_coop_id → insert).
+// Les activités coop de la source suivent ses médiateurs vers la cible (cf. repointerReferencesCoop).
 async function transfererCoop(
   tx: Prisma.TransactionClient,
   idSource: number,
   idCible: number,
   source: LigneStructure,
   cible: LigneStructure
-): Promise<void> {
+): Promise<ReferencesCoopRepointees> {
   await deplacerAffectations(tx, idSource, idCible, 'coop')
+  await transfererUuidCoop(tx, idSource, idCible, source, cible)
+
+  return repointerReferencesCoop(tx, idSource, idCible)
+}
+
+// L'uuid coop de la source est transféré si la cible n'en porte pas (le resync pré-bascule suit la
+// cible), sinon ABANDONNÉ (mis à NULL, sans échec) : la cible garde le sien, l'uuid perdu est tracé
+// par la fusion dans moved_identifiers. ⚠️ À ne déployer qu'avec le décommissionnement de la
+// branche SA du coop-dag : tant qu'il tourne, un uuid abandonné ferait recréer la structure au run
+// suivant (lookup par structure_coop_id → insert).
+async function transfererUuidCoop(
+  tx: Prisma.TransactionClient,
+  idSource: number,
+  idCible: number,
+  source: LigneStructure,
+  cible: LigneStructure
+): Promise<void> {
   if (source.structure_coop_id === null) {
     return
   }
@@ -297,6 +317,66 @@ async function transfererCoop(
     UPDATE main.structure_administrative SET structure_coop_id = ${source.structure_coop_id}::uuid WHERE id = ${idCible}
   `
   )
+}
+
+// Depuis la bascule ADR-002, les tables coop référencent la SA par son id int (colonnes dual-write
+// `structure_employeuse_main_id` / `structure_main_id`, renommage possible à l'échange final —
+// repasse prévue sur les scripts coop définitifs). Sans repointage, la coop continuerait de
+// pointer la source (soft-deleted le cas échéant). Détection des colonnes à chaud : no-op tant que
+// la coop n'a pas déployé, et dans les bases (test) sans schéma coop — l'ordre de déploiement
+// min/coop reste libre. Tables possédées par la coop (volumes jusqu'à plusieurs milliers d'activités
+// par structure, triggers des compteurs coop par instruction) : hors journal min__evenements,
+// tracées en compteurs dans structure_merge_log.
+async function repointerReferencesCoop(
+  tx: Prisma.TransactionClient,
+  idSource: number,
+  idCible: number
+): Promise<ReferencesCoopRepointees> {
+  const colonnes = await tx.$queryRaw<Array<{ nom: string }>>`
+    SELECT table_name || '.' || column_name AS nom
+    FROM information_schema.columns
+    WHERE table_schema = 'coop'
+      AND (table_name, column_name) IN (
+        ('activites', 'structure_employeuse_main_id'),
+        ('employes_structures', 'structure_main_id')
+      )
+  `
+  const presentes = new Set(colonnes.map(({ nom }) => nom))
+  const compteurs: Record<string, number> = {}
+  if (presentes.has('activites.structure_employeuse_main_id')) {
+    compteurs.coop_activites_repointees = await repointerActivitesCoop(tx, idSource, idCible)
+  }
+  if (presentes.has('employes_structures.structure_main_id')) {
+    compteurs.coop_employes_structures_repointes = await tx.$executeRaw`
+      UPDATE coop.employes_structures SET structure_main_id = ${idCible}
+      WHERE structure_main_id = ${idSource}
+    `
+  }
+
+  return compteurs
+}
+
+// Par lots : les triggers des compteurs coop (par instruction, tables de transition jointes entre
+// elles) ont un coût non linéaire sur une instruction unique — plus de 2 min pour les 56 000
+// activités d'une structure, contre une quinzaine de secondes par lots de 1 000 (mesuré en local).
+async function repointerActivitesCoop(
+  tx: Prisma.TransactionClient,
+  idSource: number,
+  idCible: number
+): Promise<number> {
+  let total = 0
+  let repointees: number
+  do {
+    repointees = await tx.$executeRaw`
+      UPDATE coop.activites SET structure_employeuse_main_id = ${idCible}
+      WHERE id IN (
+        SELECT id FROM coop.activites WHERE structure_employeuse_main_id = ${idSource} LIMIT ${TAILLE_DU_LOT_COOP}
+      )
+    `
+    total += repointees
+  } while (repointees === TAILLE_DU_LOT_COOP)
+
+  return total
 }
 
 async function transfererIdposte(
