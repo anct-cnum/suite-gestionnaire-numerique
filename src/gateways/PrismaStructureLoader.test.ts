@@ -453,6 +453,7 @@ describe('structures loader', () => {
 
     it('retient toujours la structure de plus petit identifiant quand plusieurs portent le même SIRET', async () => {
       // GIVEN
+      await creerUneStructure({ denomination_antenne: 'Autre structure', id: 244632, siret: '24463200000011' })
       await creerUneStructure({ denomination_antenne: 'Antenne A', id: 244634, siret: '24463300000011' })
       await creerUneStructure({ denomination_antenne: 'Antenne B', id: 244633, siret: '24463300000011' })
 

@@ -63,6 +63,60 @@ describe('liste des aidants et médiateurs loader : périmètre d’une structur
   })
 })
 
+// Un filtre géographique ne fait jamais sortir de son périmètre (#2372 RG8).
+describe('liste des aidants et médiateurs loader : filtre département recoupé avec le périmètre', () => {
+  beforeEach(async () => prisma.$queryRaw`START TRANSACTION`)
+
+  afterEach(async () => prisma.$queryRaw`ROLLBACK TRANSACTION`)
+
+  it.each<
+    Readonly<{ attendus: ReadonlyArray<string>; departement: string; intention: string; scopeFiltre: ScopeFiltre }>
+  >([
+    {
+      attendus: ['Bernard'],
+      departement: '05',
+      intention: 'départemental : son département',
+      scopeFiltre: { codes: ['05'], type: 'departemental' },
+    },
+    {
+      attendus: [],
+      departement: '26',
+      intention: 'départemental : un autre département',
+      scopeFiltre: { codes: ['05'], type: 'departemental' },
+    },
+    {
+      attendus: [],
+      departement: '05',
+      intention: 'structure : le département d’une autre structure',
+      scopeFiltre: { id: 244601, type: 'structure' },
+    },
+    {
+      attendus: ['Bernard'],
+      departement: '05',
+      intention: 'co-porteuse : un département co-porté',
+      scopeFiltre: { codesCoportes: ['05'], id: 244601, type: 'structure_et_departements' },
+    },
+  ])('$intention → $attendus', async ({ attendus, departement, scopeFiltre }) => {
+    // GIVEN
+    await creerUneStructure({ departementCode: '75', id: 244601, nom: 'Ma structure' })
+    await creerUneStructure({ departementCode: '05', id: 244602, nom: 'Structure des Hautes-Alpes' })
+    await creerUneStructure({ departementCode: '26', id: 244603, nom: 'Structure de la Drôme' })
+    await creerUnMediateur('Martin', 244601)
+    await creerUnMediateur('Bernard', 244602)
+    await creerUnMediateur('Petit', 244603)
+
+    // WHEN
+    const liste = await new PrismaListeAidantsMediateursLoader().get({
+      geographique: { code: departement, type: 'departement' },
+      pagination: { limite: 10, page: 1 },
+      scopeFiltre,
+    })
+
+    // THEN
+    expect(nomsDesAidants(liste)).toStrictEqual(attendus)
+  })
+})
+
 // Lire la fiche d'un aidant = le trouver dans sa liste, anciens compris : même périmètre que la liste (MIN-ADR-009).
 describe('liste des aidants et médiateurs loader : aidant dans la liste', () => {
   beforeEach(async () => prisma.$queryRaw`START TRANSACTION`)

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { construireFiltres, recupererStatistiques } from './statistiquesServeur'
 import { PrismaStatistiquesCoopLoader } from '@/gateways/PrismaStatistiquesCoopLoader'
+import { PrismaStructuresEmployeusesCoopLoader } from '@/gateways/PrismaStructuresEmployeusesCoopLoader'
 import { StatistiquesFilters } from '@/use-cases/queries/RecupererStatistiquesCoop'
 import { ScopeFiltre } from '@/use-cases/queries/ResoudreContexte'
 
@@ -80,6 +81,12 @@ describe('périmètre des activités comptées dans les statistiques', () => {
       intention: 'un gestionnaire de structure : sa structure',
       scopeFiltre: { id: 7, type: 'structure' },
     },
+    {
+      attendu: { departements: ['26'], departementsOuStructureEmployeuse: undefined, structuresEmployeuses: undefined },
+      departements: '26',
+      intention: 'un administrateur : les départements qu’il choisit',
+      scopeFiltre: { type: 'national' },
+    },
   ])('$intention', async ({ attendu, departements, scopeFiltre }) => {
     // GIVEN
     const recuperer = vi
@@ -97,5 +104,30 @@ describe('périmètre des activités comptées dans les statistiques', () => {
       departementsOuStructureEmployeuse: filtresCoop?.departementsOuStructureEmployeuse,
       structuresEmployeuses: filtresCoop?.structuresEmployeuses,
     }).toStrictEqual(attendu)
+  })
+})
+
+describe('périmètre des activités comptées dans les statistiques d’un grand réseau', () => {
+  it.each<Readonly<{ attendu: ReadonlyArray<string>; intention: string; structuresEmployeuses?: string }>>([
+    { attendu: ['7', '8'], intention: 'sans filtre : les structures du réseau' },
+    { attendu: ['8'], intention: 'une structure du réseau choisie : cette structure', structuresEmployeuses: '8' },
+    {
+      attendu: ['0'],
+      intention: 'une structure hors du réseau choisie : aucune activité',
+      structuresEmployeuses: '9',
+    },
+  ])('$intention', async ({ attendu, structuresEmployeuses }) => {
+    // GIVEN
+    vi.spyOn(PrismaStructuresEmployeusesCoopLoader.prototype, 'recupererIdsDuReseau').mockResolvedValueOnce(['7', '8'])
+    const recuperer = vi
+      .spyOn(PrismaStatistiquesCoopLoader.prototype, 'recupererStatistiques')
+      .mockRejectedValueOnce(new Error('interrompu après la construction des filtres'))
+    const filtres = construireFiltres({ structuresEmployeuses }, { id: 21, type: 'reseau' }, '2026-12-03')
+
+    // WHEN
+    await recupererStatistiques(filtres)
+
+    // THEN
+    expect(recuperer.mock.calls[0]?.[0]?.structuresEmployeuses).toStrictEqual(attendu)
   })
 })

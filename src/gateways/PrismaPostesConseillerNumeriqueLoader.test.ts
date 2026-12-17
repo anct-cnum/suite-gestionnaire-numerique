@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { PrismaPostesConseillerNumeriqueLoader } from './PrismaPostesConseillerNumeriqueLoader'
 import * as historiqueSource from './shared/historiqueSource'
-import { creerUneStructure } from './testHelper'
+import { creerUneStructure, creerUnGroupement } from './testHelper'
 import prisma from '../../prisma/prismaClient'
 import { epochTime } from '@/shared/testHelper'
 import { ScopeFiltre } from '@/use-cases/queries/ResoudreContexte'
@@ -32,7 +32,7 @@ describe('postes conseiller numérique loader : filtre géographique recoupé av
   })
 })
 
-describe('postes conseiller numérique loader : périmètre d’une structure co-porteuse', () => {
+describe('postes conseiller numérique loader : périmètre selon le rôle', () => {
   beforeEach(async () => prisma.$queryRaw`START TRANSACTION`)
 
   afterEach(async () => prisma.$queryRaw`ROLLBACK TRANSACTION`)
@@ -58,6 +58,46 @@ describe('postes conseiller numérique loader : périmètre d’une structure co
       'Ma structure',
       'Structure co-portée',
     ])
+  })
+
+  it.each<Readonly<{ attendus: ReadonlyArray<string>; intention: string; scopeFiltre: ScopeFiltre }>>([
+    {
+      attendus: ['Structure co-portée'],
+      intention: 'départemental : les postes de son département',
+      scopeFiltre: { codes: ['05'], type: 'departemental' },
+    },
+    {
+      attendus: ['Ma structure'],
+      intention: 'structure : les postes de sa structure',
+      scopeFiltre: { id: 244601, type: 'structure' },
+    },
+    {
+      attendus: ['Structure membre'],
+      intention: 'réseau : les postes des structures rattachées',
+      scopeFiltre: { id: 244621, type: 'reseau' },
+    },
+  ])('$intention', async ({ attendus, scopeFiltre }) => {
+    // GIVEN
+    vi.spyOn(historiqueSource, 'recupererDateDernierImportIdPoste').mockResolvedValueOnce(null)
+    await creerUneStructure({ departementCode: '75', id: 244601, nom: 'Ma structure' })
+    await creerUneStructure({ departementCode: '05', id: 244602, nom: 'Structure co-portée' })
+    await creerUneStructure({ departementCode: '26', id: 244603, nom: 'Structure membre' })
+    await creerUnGroupement({ id: 244621, nom: 'Réseau', type: 'grand_reseau' })
+    await prisma.groupementStructureRecord.create({
+      data: { groupementId: 244621, origine: 'import', structureAdministrativeId: 244603 },
+    })
+    await creerUnPoste(244601)
+    await creerUnPoste(244602)
+    await creerUnPoste(244603)
+
+    // WHEN
+    const readModel = await new PrismaPostesConseillerNumeriqueLoader().get({
+      pagination: { limite: 10, page: 1 },
+      scopeFiltre,
+    })
+
+    // THEN
+    expect('type' in readModel ? [] : readModel.postes.map((poste) => poste.nomStructure)).toStrictEqual(attendus)
   })
 
   it('un périmètre départemental vide ne ramène aucun poste', async () => {

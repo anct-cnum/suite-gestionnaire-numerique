@@ -1,31 +1,66 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { PrismaLieuxCoopLoader } from './PrismaLieuxCoopLoader'
-import { creerUnePersonne, creerUnePersonneAffectation, creerUneStructure } from './testHelper'
+import { creerUnePersonne, creerUnePersonneAffectation, creerUneStructure, creerUnGroupement } from './testHelper'
 import prisma from '../../prisma/prismaClient'
+import { ScopeFiltre } from '@/use-cases/queries/ResoudreContexte'
 
 describe('lieux coop loader : périmètre', () => {
   beforeEach(async () => prisma.$queryRaw`START TRANSACTION`)
 
   afterEach(async () => prisma.$queryRaw`ROLLBACK TRANSACTION`)
 
-  it('une structure co-porteuse retrouve les lieux de sa structure et ceux des départements co-portés, pas ceux d’un département où elle est simple membre', async () => {
+  it.each<Readonly<{ attendus: ReadonlyArray<string>; intention: string; scopeFiltre: ScopeFiltre }>>([
+    {
+      attendus: ['244611', '244612'],
+      intention:
+        'une structure co-porteuse : les lieux de sa structure et ceux des départements co-portés, pas ceux d’un département où elle est simple membre',
+      scopeFiltre: { codesCoportes: ['05'], id: 244601, type: 'structure_et_departements' },
+    },
+    {
+      attendus: ['244612'],
+      intention: 'un gestionnaire départemental : les lieux de son département',
+      scopeFiltre: { codes: ['05'], type: 'departemental' },
+    },
+    {
+      attendus: ['244611'],
+      intention: 'un gestionnaire de structure : les lieux de sa structure',
+      scopeFiltre: { id: 244601, type: 'structure' },
+    },
+    {
+      attendus: ['244612', '244613'],
+      intention: 'un grand réseau : les lieux de ses structures',
+      scopeFiltre: { id: 244621, type: 'reseau' },
+    },
+  ])('$intention', async ({ attendus, scopeFiltre }) => {
     // GIVEN
     await creerUneStructure({ departementCode: '75', id: 244601, nom: 'Ma structure' })
     await creerUneStructure({ departementCode: '26', id: 244603, nom: 'Structure membre' })
+    await creerUnGroupement({ id: 244621, nom: 'Réseau', type: 'grand_reseau' })
+    await prisma.groupementStructureRecord.create({
+      data: { groupementId: 244621, origine: 'import', structureAdministrativeId: 244603 },
+    })
     await creerUnLieuAvecActivite(244611, 'Lieu de ma structure', '26', 244601)
     await creerUnLieuAvecActivite(244612, 'Lieu du département co-porté', '05', 244603)
     await creerUnLieuAvecActivite(244613, 'Lieu du département membre', '26', 244603)
 
     // WHEN
-    const lieux = await new PrismaLieuxCoopLoader().rechercher('Lieu', {
-      codesCoportes: ['05'],
-      id: 244601,
-      type: 'structure_et_departements',
-    })
+    const lieux = await new PrismaLieuxCoopLoader().rechercher('Lieu', scopeFiltre)
 
     // THEN
-    expect(lieux.map((lieu) => lieu.value)).toStrictEqual(['244611', '244612'])
+    expect(lieux.map((lieu) => lieu.value)).toStrictEqual(attendus)
+  })
+
+  it('un administrateur : les lieux de toutes les activités', async () => {
+    // GIVEN
+    await creerUneStructure({ departementCode: '26', id: 244603, nom: 'Structure membre' })
+    await creerUnLieuAvecActivite(244612, 'Lieu du département co-porté', '05', 244603)
+
+    // WHEN
+    const lieux = await new PrismaLieuxCoopLoader().rechercher('Lieu du département co-porté', { type: 'national' })
+
+    // THEN
+    expect(lieux.map((lieu) => lieu.value)).toStrictEqual(['244612'])
   })
 })
 

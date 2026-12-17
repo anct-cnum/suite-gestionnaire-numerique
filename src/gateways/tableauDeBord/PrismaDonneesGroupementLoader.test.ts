@@ -90,4 +90,24 @@ describe('données groupement loader (#2371)', () => {
     // THEN
     expect(donnees).toMatchObject({ totalAccompagnements: 5 })
   })
+
+  it.each([
+    { attendu: 3, codes: ['05'], intention: 'compte les accompagnements de ses départements' },
+    { attendu: 0, codes: [], intention: 'sans département ne compte aucun accompagnement' },
+  ])('un gestionnaire départemental $intention', async ({ attendu, codes }) => {
+    // GIVEN
+    await prisma.$executeRaw`
+      INSERT INTO coop.activites (date, accompagnements_count, structure_employeuse_main_id, lieu_code_insee) VALUES
+        ('2026-06-02', 3, 4902, '05061'), ('2026-06-03', 7, 4902, '26362')
+    `
+
+    // WHEN
+    const donnees = await new PrismaDonneesGroupementLoader().get(
+      { codes, type: 'departemental' },
+      new Date('2026-06-15T12:00:00Z')
+    )
+
+    // THEN
+    expect(donnees).toMatchObject({ totalAccompagnements: attendu })
+  })
 })

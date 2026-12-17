@@ -292,6 +292,22 @@ describe('statistiques coop loader', () => {
     expect(resultat.totaux.activites.total).toBe(2)
   })
 
+  it('filtre les activités d’une structure co-porteuse sans département co-porté : celles de sa structure seulement', async () => {
+    // GIVEN
+    await prisma.$executeRaw`UPDATE coop.activites SET structure_employeuse_main_id = 244601 WHERE id = ${A5}::uuid`
+    const loader = new PrismaStatistiquesCoopLoader()
+
+    // WHEN
+    const resultat = await loader.recupererStatistiques({
+      au: '2025-03-31',
+      departementsOuStructureEmployeuse: { departements: [], structureEmployeuse: 244601 },
+      du: '2025-03-01',
+    })
+
+    // THEN
+    expect(resultat.totaux.activites.total).toBe(1)
+  })
+
   it('renvoie des proportions à zéro quand aucune activité ne correspond', async () => {
     // GIVEN
     const loader = new PrismaStatistiquesCoopLoader()

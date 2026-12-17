@@ -137,10 +137,9 @@ function departementsAutorises(departements: ReadonlyArray<string>, scopeFiltre:
   switch (scopeFiltre.type) {
     case 'departemental':
       return departements.filter((code) => scopeFiltre.codes.includes(code))
-    case 'national':
-      return departements
     // Grand réseau (#2372 RG8) : le filtre département s'ajoute à celui des structures du réseau, toujours
     // appliqué (perimetreDesActivites) ; il ne peut donc que restreindre le périmètre.
+    case 'national':
     case 'reseau':
       return departements
     case 'structure':
