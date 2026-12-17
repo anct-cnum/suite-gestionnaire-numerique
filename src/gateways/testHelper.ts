@@ -569,6 +569,33 @@ export function actionRecordFactory(
   }
 }
 
+// Simule le schéma coop post-bascule ADR-002 (colonnes int dual-write) : tables minimales sans FK
+// (les vraies vivent côté coop) — seules les colonnes détectées par le repointage comptent. Deux
+// activités et un emploi pointent `structureId`. À appeler sous le verrou consultatif 420001, que
+// tiennent les fichiers de tests qui matérialisent le schéma coop.
+export async function creerSchemaCoopPostBascule(structureId: number): Promise<void> {
+  await prisma.$executeRaw`CREATE SCHEMA IF NOT EXISTS coop`
+  // D'autres tests (PrismaStatistiquesCoopLoader, PrismaDonneesStructureLoader) matérialisent aussi
+  // coop.activites, avec une autre forme (id uuid) : on repart de tables propres quel que soit l'ordre.
+  await prisma.$executeRaw`DROP TABLE IF EXISTS coop.activites CASCADE`
+  await prisma.$executeRaw`DROP TABLE IF EXISTS coop.employes_structures CASCADE`
+  await prisma.$executeRaw`CREATE TABLE coop.activites (id serial PRIMARY KEY, structure_employeuse_main_id integer)`
+  await prisma.$executeRaw`CREATE TABLE coop.employes_structures (id serial PRIMARY KEY, structure_main_id integer)`
+  await prisma.$executeRaw`INSERT INTO coop.activites (structure_employeuse_main_id) VALUES (${structureId}), (${structureId})`
+  await prisma.$executeRaw`INSERT INTO coop.employes_structures (structure_main_id) VALUES (${structureId})`
+}
+
+export async function referencesCoopVers(structureId: number): Promise<Record<string, number>> {
+  const lignes = await prisma.$queryRaw<Array<{ activites: bigint; employes: bigint }>>`
+    SELECT
+      (SELECT count(*) FROM coop.activites WHERE structure_employeuse_main_id = ${structureId}) AS activites,
+      (SELECT count(*) FROM coop.employes_structures WHERE structure_main_id = ${structureId}) AS employes
+  `
+  const ligne = lignes[0]
+
+  return { activites: Number(ligne.activites), employesStructures: Number(ligne.employes) }
+}
+
 // createMany + skipDuplicates (une seule requête) plutôt qu'upsert : Prisma exécute ce
 // dernier dans sa propre transaction, dont le COMMIT validerait celle ouverte par le test
 async function creerUneCategorieJuridique(categorieJuridique: CategorieJuridiqueDeTest): Promise<void> {

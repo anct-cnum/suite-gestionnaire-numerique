@@ -5,16 +5,22 @@ import prisma from '../../prisma/prismaClient'
 import { ResultAsync } from '@/use-cases/CommandHandler'
 import { Fusion, FusionFailure, StructureFusionRepository } from '@/use-cases/commands/FusionnerStructures'
 
+const DELAI_DE_TRANSACTION_MS = 300_000
+
 // Fusion = déplacer les 6 notions de l'absorbée vers la survivante (via le moteur partagé, qui
-// transfère aussi les ids de source tp/ac — correctif du bug d'abandon — et l'uuid coop quand la
-// survivante n'en porte pas, sinon il est abandonné et tracé), balayer les FK résiduelles non
-// rattachées à une notion (affectations source='min'…), repointer les références coop (bascule
-// ADR-002 : la coop pointe la SA par id int), puis soft-delete l'absorbée. La survivante conserve
+// transfère aussi les ids de source tp/ac — correctif du bug d'abandon — l'uuid coop quand la
+// survivante n'en porte pas, sinon il est abandonné et tracé, et repointe les références coop —
+// bascule ADR-002 : la coop pointe la SA par id int), balayer les FK résiduelles non rattachées à
+// une notion (affectations source='min'…), puis soft-delete l'absorbée. La survivante conserve
 // TOUS ses champs descriptifs (aucun import depuis l'absorbée).
 export class PrismaStructureFusionRepository implements StructureFusionRepository {
   async fusionner(fusion: Fusion): ResultAsync<FusionFailure> {
     try {
-      return await prisma.$transaction(async (tx) => this.#fusionnerDansTransaction(tx, fusion))
+      // Délai porté au-delà des 5 s par défaut : le repointage des activités coop (jusqu'à 56 000 lignes
+      // pour une structure, triggers des compteurs coop) a dépassé 13 s en prod pour 2 400 activités.
+      return await prisma.$transaction(async (tx) => this.#fusionnerDansTransaction(tx, fusion), {
+        timeout: DELAI_DE_TRANSACTION_MS,
+      })
     } catch (erreur) {
       // Une panne technique n'est pas un échec métier : on la trace dans le journal de fusion puis on
       // la relance, pour qu'elle remonte jusqu'à Sentry (onRequestError) au lieu d'être avalée (#2390).
@@ -46,22 +52,21 @@ export class PrismaStructureFusionRepository implements StructureFusionRepositor
       return 'fusionImpossibleCanoniqueDansAntenne'
     }
 
-    // Déplacement des 6 notions (ids de source inclus) + gardes C1/C2 du moteur partagé.
+    // Déplacement des notions (ids de source et références coop inclus) + gardes C1/C2 du moteur partagé.
     const resultat = await deplacerNotionsDansTransaction(tx, {
       idCible: idSurvivante,
       idSource: idAbsorbee,
       notions: TOUTES_NOTIONS,
     })
-    if (resultat !== 'OK') {
+    if (typeof resultat === 'string') {
       return resultat
     }
 
     // Balayage des FK résiduelles que les notions ne couvrent pas (affectations source='min'…).
     await this.#repointerAffectationsResiduelles(tx, idSurvivante, idAbsorbee)
     await this.#reporterRattachementAuReseau(tx, idSurvivante, idAbsorbee)
-    const referencesCoop = await this.#repointerReferencesCoop(tx, idSurvivante, idAbsorbee)
     await soumettreSoftDelete(tx, idAbsorbee, parUtilisateur)
-    await this.#journaliserSucces(tx, fusion, survivante, absorbee, referencesCoop)
+    await this.#journaliserSucces(tx, fusion, survivante, absorbee, resultat.referencesCoop)
 
     return 'OK'
   }
@@ -142,45 +147,6 @@ export class PrismaStructureFusionRepository implements StructureFusionRepositor
       async () =>
         tx.$executeRaw`DELETE FROM main.personne_affectations_emploi WHERE structure_administrative_id = ${idAbsorbee}`
     )
-  }
-
-  // Depuis la bascule ADR-002, les tables coop référencent la SA par son id int (colonnes dual-write
-  // `structure_employeuse_main_id` / `structure_main_id`, renommage possible à l'échange final —
-  // repasse prévue sur les scripts coop définitifs). Sans repointage, la coop continuerait de
-  // pointer une structure soft-deleted. Détection des colonnes à chaud : no-op tant que la coop n'a
-  // pas déployé, et dans les bases (test) sans schéma coop — l'ordre de déploiement min/coop reste
-  // libre. Tables possédées par la coop (volumes jusqu'à plusieurs milliers d'activités par
-  // structure) : hors journal min__evenements, tracées en compteurs dans structure_merge_log.
-  async #repointerReferencesCoop(
-    tx: Prisma.TransactionClient,
-    idSurvivante: number,
-    idAbsorbee: number
-  ): Promise<Record<string, number>> {
-    const colonnes = await tx.$queryRaw<Array<{ nom: string }>>`
-      SELECT table_name || '.' || column_name AS nom
-      FROM information_schema.columns
-      WHERE table_schema = 'coop'
-        AND (table_name, column_name) IN (
-          ('activites', 'structure_employeuse_main_id'),
-          ('employes_structures', 'structure_main_id')
-        )
-    `
-    const presentes = new Set(colonnes.map(({ nom }) => nom))
-    const compteurs: Record<string, number> = {}
-    if (presentes.has('activites.structure_employeuse_main_id')) {
-      compteurs.coop_activites_repointees = await tx.$executeRaw`
-        UPDATE coop.activites SET structure_employeuse_main_id = ${idSurvivante}
-        WHERE structure_employeuse_main_id = ${idAbsorbee}
-      `
-    }
-    if (presentes.has('employes_structures.structure_main_id')) {
-      compteurs.coop_employes_structures_repointes = await tx.$executeRaw`
-        UPDATE coop.employes_structures SET structure_main_id = ${idSurvivante}
-        WHERE structure_main_id = ${idAbsorbee}
-      `
-    }
-
-    return compteurs
   }
 
   // Une structure appartient à un réseau au plus (#2373) : la survivante reprend le rattachement de
