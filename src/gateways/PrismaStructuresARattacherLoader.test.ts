@@ -13,8 +13,26 @@ const CENTRE_SOCIAL = 942_503
 const ECOLE = 942_504
 const SUPPRIMEE = 942_505
 const CALEDONIE = 942_506
-const STRUCTURES = [CROIX_ROUGE_ARRAS, CROIX_ROUGE_PAS_DE_CALAIS, CENTRE_SOCIAL, ECOLE, SUPPRIMEE, CALEDONIE]
-const COMMUNES = ['Arrasville-2442', 'Sainte-Catherine-2442', 'Douaiville-2442']
+// Tri par pertinence (#2442, RG4) : un terme contenu au milieu d'un mot, comme « arras » dans « Castelsarrasin »
+const NOM_EXACT = 942_507
+const COMMUNE_EXACTE = 942_508
+const COMMUNE_EN_DEBUT = 942_509
+const NOM_EN_DEBUT_DE_MOT = 942_510
+const TERME_AU_MILIEU_D_UN_MOT = 942_511
+const STRUCTURES = [
+  CROIX_ROUGE_ARRAS,
+  CROIX_ROUGE_PAS_DE_CALAIS,
+  CENTRE_SOCIAL,
+  ECOLE,
+  SUPPRIMEE,
+  CALEDONIE,
+  NOM_EXACT,
+  COMMUNE_EXACTE,
+  COMMUNE_EN_DEBUT,
+  NOM_EN_DEBUT_DE_MOT,
+  TERME_AU_MILIEU_D_UN_MOT,
+]
+const COMMUNES = ['Arrasville-2442', 'Sainte-Catherine-2442', 'Douaiville-2442', 'Berck2442', 'Berck2442-Plage']
 const ASSOCIATION = { code: '9220', nom: 'Association déclarée' }
 
 describe('recherche des structures à rattacher à un réseau', () => {
@@ -128,6 +146,29 @@ describe('recherche des structures à rattacher à un réseau', () => {
 
     // THEN
     expect(structures.map(({ id }) => id)).toStrictEqual([CROIX_ROUGE_PAS_DE_CALAIS, CENTRE_SOCIAL])
+  })
+
+  it('trie par pertinence : nom exact, commune exacte, nom ou commune commençant un mot par le terme, puis le reste', async () => {
+    // GIVEN
+    const berck = await creerUneAdresse('Berck2442', '62108', '62600', 'RUE DU PHARE')
+    const berckPlage = await creerUneAdresse('Berck2442-Plage', '62108', '62600', 'DIGUE')
+    await creerUneStructure({ id: TERME_AU_MILIEU_D_UN_MOT, nom: 'Auberck2442ville' })
+    await creerUneStructure({ id: NOM_EN_DEBUT_DE_MOT, nom: 'Ville de Berck2442-sur-Mer' })
+    await creerUneStructure({ adresse_id: berckPlage, id: COMMUNE_EN_DEBUT, nom: 'Espace numérique 2442' })
+    await creerUneStructure({ adresse_id: berck, id: COMMUNE_EXACTE, nom: 'Médiathèque 2442' })
+    await creerUneStructure({ id: NOM_EXACT, nom: 'BERCK2442' })
+
+    // WHEN
+    const structures = await new PrismaStructuresARattacherLoader().rechercher('berck2442', 10)
+
+    // THEN
+    expect(structures.map(({ id }) => id)).toStrictEqual([
+      NOM_EXACT,
+      COMMUNE_EXACTE,
+      COMMUNE_EN_DEBUT,
+      NOM_EN_DEBUT_DE_MOT,
+      TERME_AU_MILIEU_D_UN_MOT,
+    ])
   })
 
   it('ne trouve ni les structures supprimées, ni tout le monde avec un caractère joker', async () => {

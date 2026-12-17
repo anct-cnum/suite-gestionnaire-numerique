@@ -9,9 +9,17 @@ import {
 // (non supprimées), par nom, SIRET/RIDET ou commune. Majuscules, accents, tirets et apostrophes sont ignorés ;
 // un SIRET se saisit avec ou sans espaces. Le réseau actif vient de main.groupement_structure (une ligne par
 // structure, DS-ADR-005) ; le contact référent est le premier contact de la structure, dans l'ordre de sa fiche.
+// Tri par pertinence (RG4) : SIRET/RIDET exact, nom exact, commune exacte, nom ou commune dont un mot commence par
+// le terme, puis le reste (terme au milieu d'un mot : « arras » dans « Castelsarrasin »), chaque groupe par nom.
 export class PrismaStructuresARattacherLoader implements StructuresARattacherLoader {
   async rechercher(terme: string, limite: number): Promise<ReadonlyArray<StructureTrouveeReadModel>> {
     const motif = `%${echapperLeMotif(terme)}%`
+    // Le terme en début de mot : en tête du libellé ou après un espace (tirets et apostrophes en sont, normalisés)
+    const motifEnDebutDeMot = `% ${echapperLeMotif(terme)}%`
+    const nomNormalise = normaliser(Prisma.sql`COALESCE(sa.denomination_antenne, sa.denomination_sirene)`)
+    const communeNormalisee = normaliser(Prisma.sql`a.nom_commune`)
+    const termeNormalise = normaliser(Prisma.sql`${terme}`)
+    const debutDeMotNormalise = normaliser(Prisma.sql`${motifEnDebutDeMot}`)
     const identifiant = terme.replaceAll(/\s/gu, '')
     const debutDIdentifiant = `${identifiant}%`
     const rechercheParIdentifiant = /^\d+$/u.test(identifiant)
@@ -48,16 +56,17 @@ export class PrismaStructuresARattacherLoader implements StructuresARattacherLoa
       ) referent ON true
       WHERE sa.deleted_at IS NULL
         AND (
-          ${normaliser(Prisma.sql`COALESCE(sa.denomination_antenne, sa.denomination_sirene)`)}
-            LIKE ${normaliser(Prisma.sql`${motif}`)}
+          ${nomNormalise} LIKE ${normaliser(Prisma.sql`${motif}`)}
           OR ${normaliser(Prisma.sql`sa.denomination_sirene`)} LIKE ${normaliser(Prisma.sql`${motif}`)}
-          OR ${normaliser(Prisma.sql`a.nom_commune`)} LIKE ${normaliser(Prisma.sql`${motif}`)}
+          OR ${communeNormalisee} LIKE ${normaliser(Prisma.sql`${motif}`)}
           ${rechercheParIdentifiant}
         )
       ORDER BY
         (sa.siret = ${identifiant} OR sa.ridet = ${identifiant}) IS TRUE DESC,
-        ${normaliser(Prisma.sql`COALESCE(sa.denomination_antenne, sa.denomination_sirene)`)}
-          = ${normaliser(Prisma.sql`${terme}`)} IS TRUE DESC,
+        (${nomNormalise} = ${termeNormalise}) IS TRUE DESC,
+        (${communeNormalisee} = ${termeNormalise}) IS TRUE DESC,
+        (' ' || ${nomNormalise} LIKE ${debutDeMotNormalise}
+          OR ' ' || ${communeNormalisee} LIKE ${debutDeMotNormalise}) IS TRUE DESC,
         nom ASC,
         sa.id ASC
       LIMIT ${limite}
