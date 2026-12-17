@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ReactElement, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { ReactElement, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import AjouterUneStructureAuReseau from './AjouterUneStructureAuReseau'
 import DetacherUneStructureDuReseau, { IssueDuDetachement } from './DetacherUneStructureDuReseau'
@@ -88,9 +88,11 @@ export default function ListeStructures({
     }
   }, [viewModel])
 
-  // À l'ouverture du drawer d'ajout, le focus va dans le champ de recherche (#2442), une fois le drawer affiché
-  useEffect(() => {
-    const drawer = drawerAjout.current
+  // À l'ouverture du drawer d'ajout, le focus va dans le champ de recherche (#2442), une fois le drawer affiché et le
+  // focus placé par le DSFR sur son premier élément (Fermer). L'écouteur suit le drawer lui-même : la page peut
+  // recevoir le réseau après son affichage (super administrateur qui change de rôle), sans drawer au montage.
+  const brancherLeDrawerAjout = useCallback((drawer: HTMLDialogElement | null) => {
+    drawerAjout.current = drawer
     if (drawer === null) {
       return undefined
     }
@@ -102,6 +104,7 @@ export default function ListeStructures({
     drawer.addEventListener('dsfr.disclose', focaliserLeChamp)
     return (): void => {
       drawer.removeEventListener('dsfr.disclose', focaliserLeChamp)
+      drawerAjout.current = null
     }
   }, [])
 
@@ -443,7 +446,7 @@ export default function ListeStructures({
             isFixedWidth={false}
             isOpen={isAjoutOuvert}
             labelId={drawerAjoutLabelId}
-            ref={drawerAjout}
+            ref={brancherLeDrawerAjout}
           >
             <AjouterUneStructureAuReseau
               groupementId={reseau.groupementId}
