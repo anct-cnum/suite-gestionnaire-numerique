@@ -75,6 +75,17 @@ describe('structures à rattacher presenter', () => {
     })
   })
 
+  it.each([
+    { intention: 'vide', nom: '' },
+    { intention: 'fait d’espaces', nom: '   ' },
+  ])('une structure au nom $intention n’affiche jamais une ligne de nom vide', ({ nom }) => {
+    // WHEN
+    const viewModel = structuresARattacherPresenter({ aDAutresResultats: false, structures: [structure({ nom })] })
+
+    // THEN
+    expect(viewModel.structures[0].nom).toBe('Nom non renseigné')
+  })
+
   it('un contact référent sans fonction est présenté par son seul nom', () => {
     // WHEN
     const viewModel = structuresARattacherPresenter({
