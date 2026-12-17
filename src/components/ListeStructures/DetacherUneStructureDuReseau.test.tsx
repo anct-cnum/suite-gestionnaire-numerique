@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -22,6 +22,36 @@ describe('détacher une structure du réseau (#2444)', () => {
     expect(modale.getAttribute('aria-describedby')).toBe(texte.id)
     expect(screen.getByRole('button', { name: 'Fermer la fenêtre de confirmation' })).toBeDefined()
     expect(screen.getByRole('button', { name: 'Annuler' })).toHaveFocus()
+  })
+
+  it('à l’ouverture, le focus va sur « Annuler » avec un contour visible, même après un clic à la souris', () => {
+    // GIVEN
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+
+    // WHEN
+    afficherLaModale()
+
+    // THEN
+    const annuler = screen.getByRole('button', { name: 'Annuler' })
+    expect(annuler).toHaveFocus()
+    const focusSurAnnuler = focus.mock.contexts.findLastIndex((element) => element === annuler)
+    expect(focus.mock.calls[focusSurAnnuler]).toStrictEqual([{ focusVisible: true }])
+    focus.mockRestore()
+  })
+
+  it('au clavier, « Annuler » précède « Détacher la structure », comme à l’écran', async () => {
+    // GIVEN
+    afficherLaModale()
+
+    // WHEN
+    await userEvent.tab()
+
+    // THEN
+    expect(screen.getByRole('button', { name: 'Détacher la structure' })).toHaveFocus()
+    const boutons = within(screen.getByRole('dialog')).getAllByRole('listitem')
+    expect(boutons.map((bouton) => bouton.textContent)).toStrictEqual(['Annuler', 'Détacher la structure'])
+    // Le groupe garde l'ordre du DOM : « inline-reverse » afficherait « Annuler » à droite
+    expect(boutons[0].parentElement?.classList.contains('fr-btns-group--inline-reverse')).toBe(false)
   })
 
   it('« Annuler » ferme la modale sans rien détacher (T4)', async () => {

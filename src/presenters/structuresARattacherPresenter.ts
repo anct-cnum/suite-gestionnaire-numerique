@@ -5,6 +5,8 @@ import {
 } from '@/use-cases/queries/RechercherLesStructuresARattacher'
 
 const NON_RENSEIGNE = 'Non renseigné'
+// Structure sans dénomination en base (donnée incomplète côté entrepôt) : jamais de ligne de nom vide
+const NOM_NON_RENSEIGNE = 'Nom non renseigné'
 
 // Recherche du drawer « Ajouter une structure au réseau » (#2442) : résultats (RG4 à RG6) et carte
 // récapitulative de la structure sélectionnée (RG8).
@@ -57,7 +59,7 @@ function structureARattacher(structure: StructureARattacherReadModel): Structure
     identifiant: identifiant(structure),
     localisation: localisation(structure),
     mention: MENTIONS[structure.rattachement],
-    nom: structure.nom,
+    nom: structure.nom.trim() === '' ? NOM_NON_RENSEIGNE : structure.nom,
     typologie: structure.typologie ?? NON_RENSEIGNE,
   }
 }

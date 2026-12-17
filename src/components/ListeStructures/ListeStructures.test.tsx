@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ReactElement, useEffect, useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -398,6 +398,26 @@ describe('liste des structures d’un grand réseau (#2442, #2444)', () => {
     })
   })
 
+  it.each([
+    { intention: 'affichée d’emblée pour le réseau', page: listeDuReseau(viewModel()) },
+    { intention: 'qui reçoit le réseau après son affichage (changement de rôle)', page: <ReseauRecuApresAffichage /> },
+  ])('à l’ouverture du drawer d’ajout, le focus va dans le champ de recherche : page $intention', async ({ page }) => {
+    // GIVEN
+    renderComponent(page, { pathname: '/liste-structures' })
+    await userEvent.click(screen.getByRole('button', { name: 'Ajouter une structure' }))
+    const drawer = screen.getByRole('dialog', { hidden: true, name: 'Ajouter une structure au réseau' })
+
+    // WHEN
+    // Le DSFR ouvre le drawer, place le focus sur son premier élément (Fermer) puis émet « dsfr.disclose »
+    screen.getByRole('button', { hidden: true, name: 'Fermer la fenêtre d’ajout de structure' }).focus()
+    fireEvent(drawer, new Event('dsfr.disclose'))
+
+    // THEN
+    await waitFor(() => {
+      expect(screen.getByRole('combobox', { name: 'Structure' })).toHaveFocus()
+    })
+  })
+
   it('la touche Échap dans le champ de recherche ferme le drawer et rend le focus au bouton qui l’a ouvert', async () => {
     // GIVEN
     const conceal = vi.fn<(withhold?: boolean, preventFocus?: boolean) => void>()
@@ -451,6 +471,25 @@ describe('liste des structures d’un grand réseau (#2442, #2444)', () => {
     expect(mockRefresh).toHaveBeenCalledTimes(1)
   })
 })
+
+// Super administrateur qui prend le rôle de gestionnaire d'un réseau depuis la page : elle reste affichée et reçoit
+// le réseau au rafraîchissement suivant.
+function ReseauRecuApresAffichage(): ReactElement {
+  const [reseau, setReseau] = useState<Readonly<{ groupementId: number }>>()
+  useEffect(() => {
+    setReseau({ groupementId: 21 })
+  }, [])
+  return (
+    <ListeStructures
+      estScopeNational={false}
+      libelleTerritoireRestreint=""
+      reseau={reseau}
+      searchParams={new URLSearchParams()}
+      utilisateurRole="Gestionnaire groupement"
+      viewModel={viewModel()}
+    />
+  )
+}
 
 // Simule le rafraîchissement de la page par le serveur : chaque router.refresh() affiche la vue suivante.
 function ListeRafraichie({ vues }: Readonly<{ vues: ReadonlyArray<ListeStructuresViewModel> }>): ReactElement {

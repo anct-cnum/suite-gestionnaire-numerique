@@ -1,4 +1,10 @@
 declare global {
+  // Absent de lib.dom de TypeScript 5.9 : force le contour d'un focus programmatique, que le navigateur masque après
+  // un clic à la souris (Chrome, Firefox ; option ignorée sans erreur par un navigateur qui ne la connaît pas)
+  interface FocusOptions {
+    focusVisible?: boolean
+  }
+
   interface Window {
     dsfr(element: HTMLElement | null): {
       collapse: {

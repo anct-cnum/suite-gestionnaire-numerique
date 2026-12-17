@@ -31,10 +31,11 @@ export default function DetacherUneStructureDuReseau({
     setErreur(null)
   }
 
-  // Après la modale, qui donne d'abord le focus au premier élément focalisable (le bouton Fermer)
+  // Après la modale, qui donne d'abord le focus au premier élément focalisable (le bouton Fermer). Contour forcé :
+  // ouverte à la souris, le navigateur n'en montrerait aucun et Tab partirait de « Annuler » sans qu'on le voie.
   useEffect(() => {
     if (isOpen) {
-      boutonAnnuler.current?.focus()
+      boutonAnnuler.current?.focus({ focusVisible: true })
     }
   }, [isOpen])
 
@@ -61,7 +62,13 @@ export default function DetacherUneStructureDuReseau({
         )}
       </div>
       <div className="fr-modal__footer">
-        <ul className="fr-btns-group fr-btns-group--right fr-btns-group--inline-reverse fr-btns-group--inline-lg">
+        {/* Ordre du DOM = ordre à l'écran (« Annuler » à gauche), pour la tabulation */}
+        <ul className="fr-btns-group fr-btns-group--right fr-btns-group--inline-lg">
+          <li>
+            <button className="fr-btn fr-btn--secondary" onClick={annuler} ref={boutonAnnuler} type="button">
+              Annuler
+            </button>
+          </li>
           <li>
             <button
               className="fr-btn"
@@ -72,11 +79,6 @@ export default function DetacherUneStructureDuReseau({
               type="button"
             >
               Détacher la structure
-            </button>
-          </li>
-          <li>
-            <button className="fr-btn fr-btn--secondary" onClick={annuler} ref={boutonAnnuler} type="button">
-              Annuler
             </button>
           </li>
         </ul>
