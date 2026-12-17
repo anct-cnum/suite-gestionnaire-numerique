@@ -1,6 +1,8 @@
+import { Prisma } from '../../prisma/generated/client'
 import prisma from '../../prisma/prismaClient'
 import { TypeGroupement } from '@/use-cases/commands/RattacherUneStructureAUnReseau'
 import {
+  CriteresDeRecherche,
   GroupementReadModel,
   GroupementResumeReadModel,
   GroupementsLoader,
@@ -45,14 +47,70 @@ export class PrismaGroupementsLoader implements GroupementsLoader {
     }
   }
 
-  async groupements(): Promise<GroupementsReadModel> {
-    return resumes()
+  async groupements({ limite, page, recherche }: CriteresDeRecherche): Promise<GroupementsReadModel> {
+    const nomNormalise = normaliser(Prisma.sql`g.nom`)
+    const correspondALaRecherche = Prisma.sql`${nomNormalise} LIKE '%' || ${normaliser(recherche)} || '%'`
+
+    const [compteurs] = await prisma.$queryRaw<ReadonlyArray<CompteursRecord>>`
+      SELECT
+        count(*) FILTER (WHERE g.type = 'grand_reseau')::int AS nombre_de_grands_reseaux,
+        count(*) FILTER (WHERE g.type = 'hub')::int AS nombre_de_hubs,
+        count(*) FILTER (WHERE ${correspondALaRecherche})::int AS total
+      FROM main.groupement g
+    `
+
+    // Le périmètre vient de la vue de référence de l'entrepôt (DS-ADR-005), pour les deux types.
+    const records = await prisma.$queryRaw<ReadonlyArray<GroupementDeLaListeRecord>>`
+      SELECT
+        g.id,
+        g.nom,
+        g.type,
+        (
+          SELECT count(*)
+          FROM main.groupement_perimetre_structure gps
+          WHERE gps.groupement_id = g.id
+        )::int AS nombre_de_structures,
+        (
+          SELECT count(*)
+          FROM min.utilisateur u
+          WHERE u.groupement_id = g.id AND u.role = 'gestionnaire_groupement' AND NOT u.is_supprime
+        )::int AS nombre_de_gestionnaires,
+        sp.id AS structure_id,
+        COALESCE(sp.denomination_antenne, sp.denomination_sirene) AS structure_nom,
+        sp.siret AS structure_siret
+      FROM main.groupement g
+      LEFT JOIN main.structure_administrative sp ON sp.id = g.structure_porteuse_id
+      WHERE ${correspondALaRecherche}
+      ORDER BY ${nomNormalise}, g.id
+      LIMIT ${limite} OFFSET ${page * limite}
+    `
+
+    return {
+      groupements: records.map((record) => ({
+        id: record.id,
+        nom: record.nom,
+        nombreDeGestionnaires: record.nombre_de_gestionnaires,
+        nombreDeStructures: record.nombre_de_structures,
+        structureDeRattachement:
+          record.structure_id === null ? null : { nom: record.structure_nom, siret: record.structure_siret },
+        type: record.type,
+      })),
+      nombreDeGrandsReseaux: compteurs.nombre_de_grands_reseaux,
+      nombreDeHubs: compteurs.nombre_de_hubs,
+      total: compteurs.total,
+    }
   }
+}
+
+// Minuscules, sans accents, tirets et apostrophes (droite ou typographique) remplacés par des espaces.
+// Une chaîne est passée en paramètre de la requête, une expression Prisma.Sql est insérée telle quelle.
+function normaliser(expression: Prisma.Sql | string): Prisma.Sql {
+  return Prisma.sql`public.unaccent(lower(translate(${expression}, '-''’', '   ')))`
 }
 
 // Le nombre de structures ne compte que les rattachements actifs, structures supprimées exclues,
 // comme la vue main.groupement_perimetre_structure.
-async function resumes(id?: number): Promise<ReadonlyArray<GroupementResumeReadModel>> {
+async function resumes(id: number): Promise<ReadonlyArray<GroupementResumeReadModel>> {
   const records = await prisma.$queryRaw<ReadonlyArray<GroupementRecord>>`
     SELECT
       g.id,
@@ -75,8 +133,7 @@ async function resumes(id?: number): Promise<ReadonlyArray<GroupementResumeReadM
         ARRAY[]::text[]
       ) AS territoire
     FROM main.groupement g
-    WHERE ${id ?? null}::int IS NULL OR g.id = ${id ?? null}::int
-    ORDER BY g.nom
+    WHERE g.id = ${id}
   `
 
   return records.map((record) => ({
@@ -87,6 +144,23 @@ async function resumes(id?: number): Promise<ReadonlyArray<GroupementResumeReadM
     type: record.type,
   }))
 }
+
+type CompteursRecord = Readonly<{
+  nombre_de_grands_reseaux: number
+  nombre_de_hubs: number
+  total: number
+}>
+
+type GroupementDeLaListeRecord = Readonly<{
+  id: number
+  nom: string
+  nombre_de_gestionnaires: number
+  nombre_de_structures: number
+  structure_id: null | number
+  structure_nom: null | string
+  structure_siret: null | string
+  type: TypeGroupement
+}>
 
 type GroupementRecord = Readonly<{
   id: number

@@ -1,16 +1,16 @@
 import { TypeGroupement } from '../commands/RattacherUneStructureAUnReseau'
 import { QueryHandler } from '../QueryHandler'
 
-// Administration des groupements (#2399) : liste des hubs et grands réseaux de l'entrepôt.
-export class RecupererLesGroupements implements QueryHandler<Record<string, never>, GroupementsReadModel> {
+// Administration des groupements (#2399, #2464) : liste paginée des hubs et grands réseaux de l'entrepôt.
+export class RecupererLesGroupements implements QueryHandler<CriteresDeRecherche, GroupementsReadModel> {
   readonly #loader: GroupementsLoader
 
   constructor(loader: GroupementsLoader) {
     this.#loader = loader
   }
 
-  async handle(): Promise<GroupementsReadModel> {
-    return this.#loader.groupements()
+  async handle(criteres: CriteresDeRecherche): Promise<GroupementsReadModel> {
+    return this.#loader.groupements(criteres)
   }
 }
 
@@ -29,10 +29,41 @@ export class RecupererUnGroupement implements QueryHandler<Query, GroupementRead
 
 export interface GroupementsLoader {
   groupement(id: number): Promise<GroupementReadModel | undefined>
-  groupements(): Promise<GroupementsReadModel>
+  groupements(criteres: CriteresDeRecherche): Promise<GroupementsReadModel>
 }
 
-export type GroupementsReadModel = ReadonlyArray<GroupementResumeReadModel>
+export type CriteresDeRecherche = Readonly<{
+  limite: number
+  // Commence à 0.
+  page: number
+  // Sur le nom, sans tenir compte des majuscules ni des accents ; vide : tous les groupements.
+  recherche: string
+}>
+
+export type GroupementsReadModel = Readonly<{
+  groupements: ReadonlyArray<GroupementDeLaListeReadModel>
+  // Les cartes de synthèse comptent tous les groupements, quelle que soit la recherche.
+  nombreDeGrandsReseaux: number
+  nombreDeHubs: number
+  // Groupements trouvés par la recherche, toutes pages confondues.
+  total: number
+}>
+
+export type GroupementDeLaListeReadModel = Readonly<{
+  id: number
+  nom: string
+  // Utilisateurs (non supprimés) gestionnaires de ce groupement.
+  nombreDeGestionnaires: number
+  // Périmètre : structures rattachées d'un grand réseau, structures du territoire d'un hub.
+  nombreDeStructures: number
+  structureDeRattachement: null | StructureDeRattachementReadModel
+  type: TypeGroupement
+}>
+
+export type StructureDeRattachementReadModel = Readonly<{
+  nom: null | string
+  siret: null | string
+}>
 
 export type GroupementResumeReadModel = Readonly<{
   id: number

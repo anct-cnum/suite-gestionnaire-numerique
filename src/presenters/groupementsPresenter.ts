@@ -1,22 +1,34 @@
 import { formaterEnDateFrancaise } from './shared/date'
+import { formaterEnNombreFrancais } from './shared/number'
 import { TypeGroupement } from '@/use-cases/commands/RattacherUneStructureAUnReseau'
 import {
+  GroupementDeLaListeReadModel,
   GroupementReadModel,
   GroupementsReadModel,
   StructureDuReseauReadModel,
 } from '@/use-cases/queries/RecupererLesGroupements'
 
-export function groupementsPresenter(readModel: GroupementsReadModel): GroupementsViewModel {
-  return readModel.map((groupement) => ({
-    id: groupement.id,
-    lien: `/groupements/${groupement.id}`,
-    nom: groupement.nom,
-    perimetre:
-      groupement.type === 'grand_reseau'
-        ? nombreDeStructures(groupement.nombreDeStructures)
-        : territoire(groupement.territoire),
-    type: libellesType[groupement.type],
-  }))
+export function groupementsPresenter(readModel: GroupementsReadModel, parPage: number): GroupementsViewModel {
+  const nombreDeGroupements = readModel.nombreDeGrandsReseaux + readModel.nombreDeHubs
+
+  return {
+    afficherLaPagination: readModel.total > parPage,
+    groupements: readModel.groupements.map((groupement) => ({
+      id: groupement.id,
+      lien: `/groupements/${groupement.id}`,
+      nom: groupement.nom,
+      nombreDeGestionnaires: formaterEnNombreFrancais(groupement.nombreDeGestionnaires),
+      nombreDeStructures: formaterEnNombreFrancais(groupement.nombreDeStructures),
+      structureDeRattachement: structureDeRattachement(groupement),
+      type: libellesType[groupement.type],
+    })),
+    synthese: {
+      grandsReseaux: formaterEnNombreFrancais(readModel.nombreDeGrandsReseaux),
+      hubs: formaterEnNombreFrancais(readModel.nombreDeHubs),
+      surLeTotal: `Sur ${formaterEnNombreFrancais(nombreDeGroupements)} ${nombreDeGroupements > 1 ? 'groupements' : 'groupement'}`,
+    },
+    total: readModel.total,
+  }
 }
 
 export function groupementPresenter(readModel: GroupementReadModel): GroupementViewModel {
@@ -49,8 +61,18 @@ function structurePresenter(structure: StructureDuReseauReadModel): StructureDuR
   }
 }
 
-function nombreDeStructures(nombre: number): string {
-  return nombre > 1 ? `${nombre} structures rattachées` : `${nombre} structure rattachée`
+// Maquette : le siège d'un grand réseau est suffixé « · Siège », la structure d'un hub ne l'est pas.
+function structureDeRattachement(groupement: GroupementDeLaListeReadModel): StructureDeRattachementViewModel {
+  if (groupement.structureDeRattachement === null) {
+    return { identifiant: 'À compléter', nom: 'Non renseignée' }
+  }
+  const { nom, siret } = groupement.structureDeRattachement
+  const nomAffiche = nom ?? 'Nom non renseigné'
+
+  return {
+    identifiant: siret === null ? 'SIRET non renseigné' : `SIRET ${siret}`,
+    nom: groupement.type === 'grand_reseau' ? `${nomAffiche} · Siège` : nomAffiche,
+  }
 }
 
 function territoire(libelles: ReadonlyArray<string>): string {
@@ -62,15 +84,26 @@ const libellesType: Readonly<Record<TypeGroupement, string>> = {
   hub: 'Hub',
 }
 
-export type GroupementsViewModel = ReadonlyArray<
-  Readonly<{
-    id: number
-    lien: string
-    nom: string
-    perimetre: string
-    type: string
+export type GroupementsViewModel = Readonly<{
+  afficherLaPagination: boolean
+  groupements: ReadonlyArray<GroupementDeLaListeViewModel>
+  synthese: Readonly<{
+    grandsReseaux: string
+    hubs: string
+    surLeTotal: string
   }>
->
+  total: number
+}>
+
+export type GroupementDeLaListeViewModel = Readonly<{
+  id: number
+  lien: string
+  nom: string
+  nombreDeGestionnaires: string
+  nombreDeStructures: string
+  structureDeRattachement: StructureDeRattachementViewModel
+  type: string
+}>
 
 export type GroupementViewModel = Readonly<{
   estReseau: boolean
@@ -90,4 +123,9 @@ export type StructureDuReseauViewModel = Readonly<{
   nom: string
   origine: string
   siret: string
+}>
+
+type StructureDeRattachementViewModel = Readonly<{
+  identifiant: string
+  nom: string
 }>

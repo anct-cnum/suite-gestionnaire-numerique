@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { PrismaGroupementsLoader } from './PrismaGroupementsLoader'
-import { creerUneStructure, creerUnGroupement } from './testHelper'
+import { creerUneStructure, creerUnGroupement, creerUnUtilisateur } from './testHelper'
 import prisma from '../../prisma/prismaClient'
 import { epochTime } from '@/shared/testHelper'
 
@@ -17,33 +17,102 @@ describe('groupements loader', () => {
 
   afterEach(async () => prisma.$queryRaw`ROLLBACK TRANSACTION`)
 
-  it('liste les groupements par nom, avec le nombre de structures rattachées et le territoire', async () => {
+  it('liste les groupements avec leur structure de rattachement, leur nombre de structures et de gestionnaires', async () => {
     // GIVEN
     await creerTerritoires()
     await creerUnGroupement({ id: 1, nom: 'Hinaura', type: 'hub' })
     await creerUnGroupement({ id: 21, nom: 'La Poste', type: 'grand_reseau' })
-    await prisma.groupementTerritoireRecord.createMany({
-      data: [
-        { departementCode: '75', groupementId: 1 },
-        { groupementId: 1, regionCode: '84' },
-      ],
-    })
     await creerRattachements()
+    await prisma.groupementRecord.update({ data: { structurePorteuseId: 1 }, where: { id: 21 } })
+    await prisma.groupementTerritoireRecord.create({ data: { departementCode: '75', groupementId: 1 } })
+    await creerUnUtilisateur({
+      groupementId: 21,
+      role: 'gestionnaire_groupement',
+      ssoEmail: 'a@example.net',
+      ssoId: 'a',
+    })
+    await creerUnUtilisateur({
+      groupementId: 21,
+      isSupprime: true,
+      role: 'gestionnaire_groupement',
+      ssoEmail: 'b@example.net',
+      ssoId: 'b',
+    })
+    await creerUnUtilisateur({
+      groupementId: 21,
+      role: 'gestionnaire_structure',
+      ssoEmail: 'c@example.net',
+      ssoId: 'c',
+    })
+    await creerUnUtilisateur({
+      groupementId: 1,
+      role: 'gestionnaire_groupement',
+      ssoEmail: 'd@example.net',
+      ssoId: 'd',
+    })
 
     // WHEN
-    const groupements = await new PrismaGroupementsLoader().groupements()
+    const groupements = await new PrismaGroupementsLoader().groupements({ limite: 10, page: 0, recherche: '' })
 
     // THEN
-    expect(groupements).toStrictEqual([
-      {
-        id: 1,
-        nom: 'Hinaura',
-        nombreDeStructures: 0,
-        territoire: ['Auvergne-Rhône-Alpes', 'Paris (75)'],
-        type: 'hub',
-      },
-      { id: 21, nom: 'La Poste', nombreDeStructures: 1, territoire: [], type: 'grand_reseau' },
-    ])
+    expect(groupements).toStrictEqual({
+      groupements: [
+        {
+          id: 1,
+          nom: 'Hinaura',
+          nombreDeGestionnaires: 1,
+          nombreDeStructures: 2,
+          structureDeRattachement: null,
+          type: 'hub',
+        },
+        {
+          id: 21,
+          nom: 'La Poste',
+          nombreDeGestionnaires: 1,
+          nombreDeStructures: 1,
+          structureDeRattachement: { nom: 'Bureau de Lyon', siret: '00000000000001' },
+          type: 'grand_reseau',
+        },
+      ],
+      nombreDeGrandsReseaux: 1,
+      nombreDeHubs: 1,
+      total: 2,
+    })
+  })
+
+  it.each([
+    { intention: 'sans tenir compte des accents ni des majuscules', recherche: 'EMMAUS', trouve: 'Emmaüs Connect' },
+    { intention: 'quelle que soit l’apostrophe', recherche: "chambres d'agri", trouve: 'Chambres d’agriculture' },
+  ])('recherche un groupement par son nom $intention', async ({ recherche, trouve }) => {
+    // GIVEN
+    await creerUnGroupement({ id: 1, nom: 'Hinaura', type: 'hub' })
+    await creerUnGroupement({ id: 20, nom: 'Emmaüs Connect', type: 'grand_reseau' })
+    await creerUnGroupement({ id: 31, nom: 'Chambres d’agriculture', type: 'grand_reseau' })
+
+    // WHEN
+    const groupements = await new PrismaGroupementsLoader().groupements({ limite: 10, page: 0, recherche })
+
+    // THEN
+    expect(groupements.groupements.map((groupement) => groupement.nom)).toStrictEqual([trouve])
+    expect(groupements.total).toBe(1)
+    expect(groupements.nombreDeGrandsReseaux).toBe(2)
+    expect(groupements.nombreDeHubs).toBe(1)
+  })
+
+  it('pagine les groupements triés par nom, sans tenir compte des accents', async () => {
+    // GIVEN
+    await creerUnGroupement({ id: 1, nom: 'La Poste', type: 'grand_reseau' })
+    await creerUnGroupement({ id: 2, nom: 'Émeraude', type: 'hub' })
+    await creerUnGroupement({ id: 3, nom: 'Croix-Rouge', type: 'grand_reseau' })
+
+    // WHEN
+    const premierePage = await new PrismaGroupementsLoader().groupements({ limite: 2, page: 0, recherche: '' })
+    const secondePage = await new PrismaGroupementsLoader().groupements({ limite: 2, page: 1, recherche: '' })
+
+    // THEN
+    expect(premierePage.groupements.map((groupement) => groupement.nom)).toStrictEqual(['Croix-Rouge', 'Émeraude'])
+    expect(secondePage.groupements.map((groupement) => groupement.nom)).toStrictEqual(['La Poste'])
+    expect(secondePage.total).toBe(3)
   })
 
   it('la fiche d’un réseau liste ses structures, détachées comprises, sans les structures supprimées', async () => {
