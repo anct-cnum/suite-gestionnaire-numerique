@@ -53,6 +53,22 @@ describe('créer un groupement', () => {
     ])
   })
 
+  it('un hub défini par une seule région est créé (#2464, T6)', async () => {
+    // GIVEN
+    const repository = new RepositorySpy()
+
+    // WHEN
+    const result = await new CreerUnGroupement(repository).handle({
+      ...grandReseau,
+      territoire: { departements: [], regions: ['93'] },
+      type: 'hub',
+    })
+
+    // THEN
+    expect(result).toBe('OK')
+    expect(repository.crees).toHaveLength(1)
+  })
+
   it.each([
     {
       echec: 'nomObligatoire',
