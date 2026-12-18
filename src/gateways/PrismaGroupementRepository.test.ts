@@ -33,7 +33,8 @@ describe('groupement repository', () => {
   })
 
   afterEach(async () => {
-    const groupements = { nom: { startsWith: PREFIXE } }
+    // Insensible à la casse et aux espaces : un nom saisi « en majuscules, avec des espaces » doit aussi partir
+    const groupements = { nom: { contains: PREFIXE, mode: 'insensitive' as const } }
     await prisma.groupementTerritoireRecord.deleteMany({ where: { relationGroupement: groupements } })
     await prisma.groupementRecord.deleteMany({ where: groupements })
     await prisma.main_structure_administrative.deleteMany({ where: { id: { in: [STRUCTURE, STRUCTURE_SUPPRIMEE] } } })
