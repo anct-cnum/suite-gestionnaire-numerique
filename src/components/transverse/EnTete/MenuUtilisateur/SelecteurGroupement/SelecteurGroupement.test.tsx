@@ -7,9 +7,12 @@ import { renderComponent } from '@/components/testHelper'
 import { sessionUtilisateurViewModelFactory } from '@/presenters/testHelper'
 
 describe('sélecteur de groupement', () => {
-  it('un super admin bêta-testeur peut prendre le rôle gestionnaire groupement', async () => {
+  it.each([
+    { intention: 'bêta-testeur', isBetaTesteur: true },
+    { intention: 'hors bêta (#2467, T2)', isBetaTesteur: false },
+  ])('un super admin $intention peut prendre le rôle gestionnaire groupement', async ({ isBetaTesteur }) => {
     // GIVEN
-    afficher({ isBetaTesteur: true })
+    afficher({ isBetaTesteur })
 
     // WHEN
     await userEvent.click(screen.getByRole('combobox', { name: 'Rôle' }))
@@ -19,25 +22,12 @@ describe('sélecteur de groupement', () => {
     expect(option).toBeInTheDocument()
   })
 
-  it('un super admin hors bêta ne peut pas prendre le rôle gestionnaire groupement', async () => {
-    // GIVEN
-    afficher({ isBetaTesteur: false })
-
-    // WHEN
-    await userEvent.click(screen.getByRole('combobox', { name: 'Rôle' }))
-
-    // THEN
-    const option = await screen.findByRole('option', { name: 'Gestionnaire région' })
-    expect(option).toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: 'Gestionnaire groupement' })).not.toBeInTheDocument()
-  })
-
   it('quand je choisis un groupement alors il devient le mien', async () => {
     // GIVEN
     const changerMonGroupementAction = vi.fn<() => Promise<ReadonlyArray<string>>>().mockResolvedValueOnce(['OK'])
     const refresh = vi.fn<() => void>()
     afficher(
-      { groupementId: 20, isBetaTesteur: true, role: { ...role, type: 'gestionnaire_groupement' } },
+      { groupementId: 20, isBetaTesteur: false, role: { ...role, type: 'gestionnaire_groupement' } },
       { changerMonGroupementAction, pathname: '/liste-structures', router: { refresh } }
     )
 
