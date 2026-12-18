@@ -148,6 +148,7 @@ describe('liste des groupements', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Créer un groupement' }))
     await userEvent.type(screen.getByRole('textbox', { name: /Nom du groupement/u }), 'Familles rurales')
     await userEvent.click(screen.getByRole('button', { name: 'Fermer la fenêtre de création de groupement' }))
+    expect(screen.queryByRole('dialog', { name: 'Créer un groupement' })).not.toBeInTheDocument()
 
     // WHEN
     await userEvent.click(screen.getByRole('button', { name: 'Créer un groupement' }))

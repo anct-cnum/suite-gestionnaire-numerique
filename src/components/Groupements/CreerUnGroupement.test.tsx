@@ -34,6 +34,7 @@ describe('créer un groupement (#2464, lot 2)', () => {
     expect(screen.getByRole('combobox', { name: 'Structure de rattachement (facultatif)' })).toBeInTheDocument()
     expect(screen.getByText('Siège ou structure mère. Recherche par nom, SIRET ou commune')).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: /Territoire du hub/u })).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('« Créer le groupement » reste désactivé sans nom, ou pour un hub sans territoire (T9)', async () => {
@@ -150,7 +151,8 @@ describe('créer un groupement (#2464, lot 2)', () => {
     afficherLeDrawer({
       creerUnGroupementAction: vi
         .fn<() => Promise<ReadonlyArray<string>>>()
-        .mockResolvedValueOnce(['Ce nom est déjà pris par un autre groupement.']),
+        .mockResolvedValueOnce(['Ce nom est déjà pris par un autre groupement.'])
+        .mockReturnValueOnce(new Promise(() => undefined)),
       onCree,
     })
     await userEvent.type(screen.getByRole('textbox', { name: /Nom du groupement/u }), 'La Poste')
@@ -163,6 +165,12 @@ describe('créer un groupement (#2464, lot 2)', () => {
     expect(screen.getByRole('textbox', { name: /Nom du groupement/u })).toHaveValue('La Poste')
     expect(screen.getByRole('button', { name: 'Créer le groupement' })).toBeEnabled()
     expect(onCree).not.toHaveBeenCalled()
+
+    // WHEN
+    await userEvent.click(screen.getByRole('button', { name: 'Créer le groupement' }))
+
+    // THEN le message précédent disparaît pendant le nouvel essai
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('une panne technique est signalée par un message générique', async () => {
