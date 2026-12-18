@@ -1,18 +1,31 @@
 'use client'
 
 import Link from 'next/link'
-import { ReactElement, useContext } from 'react'
+import { ReactElement, useContext, useId, useRef, useState } from 'react'
 
+import CreerUnGroupement from './CreerUnGroupement'
 import BarreRecherche from '../shared/BarreRecherche/BarreRecherche'
 import { clientContext } from '../shared/ClientContext'
+import Drawer from '../shared/Drawer/Drawer'
+import { Notification } from '../shared/Notification/Notification'
 import PageTitle from '../shared/PageTitle/PageTitle'
 import Pagination from '../shared/Pagination/Pagination'
 import Table from '../shared/Table/Table'
 import TitleIcon from '../shared/TitleIcon/TitleIcon'
-import { GroupementDeLaListeViewModel, GroupementsViewModel } from '@/presenters/groupementsPresenter'
+import {
+  GroupementDeLaListeViewModel,
+  GroupementsViewModel,
+  TerritoiresDUnHubViewModel,
+} from '@/presenters/groupementsPresenter'
 
-export default function Groupements({ viewModel }: Props): ReactElement {
+export default function Groupements({ territoires, viewModel }: Props): ReactElement {
   const { router, searchParams } = useContext(clientContext)
+  const drawerId = 'drawer-creer-un-groupement'
+  const drawerLabelId = useId()
+  const drawer = useRef<HTMLDialogElement>(null)
+  const [isCreationOuverte, setIsCreationOuverte] = useState(false)
+  // Change à chaque ouverture : le formulaire repart vide
+  const [ouverture, setOuverture] = useState(0)
 
   // Recherche par nom : pilotée par l'URL, remet à la première page.
   function rechercher(valeur: string): void {
@@ -27,12 +40,45 @@ export default function Groupements({ viewModel }: Props): ReactElement {
     router.push(query === '' ? '/groupements' : `/groupements?${query}`)
   }
 
+  function ouvrirLaCreation(): void {
+    setOuverture((precedente) => precedente + 1)
+    setIsCreationOuverte(true)
+  }
+
+  // Le focus revient au bouton « Créer un groupement », comme à la fermeture par le bouton Fermer
+  function fermerLaCreation(): void {
+    window.dsfr(drawer.current).modal.conceal(false, false)
+    setIsCreationOuverte(false)
+  }
+
+  // Après création (#2464, RG12) : la liste et les cartes sont relues
+  function terminerLaCreation(nom: string): void {
+    fermerLaCreation()
+    Notification('success', { description: 'a été créé.', title: `${nom} ` })
+    router.refresh()
+  }
+
   return (
     <>
-      <PageTitle margin="fr-mt-5w fr-mb-3w">
-        <TitleIcon icon="community-line" />
-        Groupements
-      </PageTitle>
+      <div className="fr-grid-row fr-grid-row--middle fr-mt-5w fr-mb-3w">
+        <div className="fr-col-auto">
+          <PageTitle margin="fr-m-0">
+            <TitleIcon icon="community-line" />
+            Groupements
+          </PageTitle>
+        </div>
+        <div className="fr-col-auto fr-ml-auto">
+          <button
+            aria-controls={drawerId}
+            className="fr-btn"
+            data-fr-opened="false"
+            onClick={ouvrirLaCreation}
+            type="button"
+          >
+            Créer un groupement
+          </button>
+        </div>
+      </div>
 
       <ul aria-label="Synthèse des groupements" className="fr-grid-row fr-grid-row--gutters fr-pb-3w">
         <CarteDeSynthese
@@ -76,6 +122,26 @@ export default function Groupements({ viewModel }: Props): ReactElement {
           <Pagination pathname="/groupements" totalUtilisateurs={viewModel.total} />
         </div>
       ) : null}
+
+      <Drawer
+        boutonFermeture="Fermer la fenêtre de création de groupement"
+        closeDrawer={() => {
+          setIsCreationOuverte(false)
+        }}
+        id={drawerId}
+        isFixedWidth={false}
+        isOpen={isCreationOuverte}
+        labelId={drawerLabelId}
+        ref={drawer}
+      >
+        <CreerUnGroupement
+          key={ouverture}
+          labelId={drawerLabelId}
+          onCree={terminerLaCreation}
+          onFermer={fermerLaCreation}
+          territoires={territoires}
+        />
+      </Drawer>
     </>
   )
 }
@@ -121,6 +187,7 @@ function LigneGroupement({ groupement }: LigneGroupementProps): ReactElement {
 }
 
 type Props = Readonly<{
+  territoires: TerritoiresDUnHubViewModel
   viewModel: GroupementsViewModel
 }>
 

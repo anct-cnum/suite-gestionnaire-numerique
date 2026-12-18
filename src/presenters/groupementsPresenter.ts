@@ -1,6 +1,8 @@
 import { formaterEnDateFrancaise } from './shared/date'
+import { LabelValue } from './shared/labels'
 import { formaterEnNombreFrancais } from './shared/number'
 import { TypeGroupement } from '@/use-cases/commands/RattacherUneStructureAUnReseau'
+import { DepartementsParRegionReadModel } from '@/use-cases/queries/ListerDepartementsParRegion'
 import {
   GroupementDeLaListeReadModel,
   GroupementReadModel,
@@ -28,6 +30,24 @@ export function groupementsPresenter(readModel: GroupementsReadModel, parPage: n
       surLeTotal: `Sur ${formaterEnNombreFrancais(nombreDeGroupements)} ${nombreDeGroupements > 1 ? 'groupements' : 'groupement'}`,
     },
     total: readModel.total,
+  }
+}
+
+// Choix du territoire d'un hub dans le drawer « Créer un groupement » (#2464, RG10) : régions par nom, départements
+// par code, libellés « 13 · Bouches-du-Rhône » comme les filtres de la maquette.
+export function territoiresDUnHubPresenter(readModel: DepartementsParRegionReadModel): TerritoiresDUnHubViewModel {
+  const regions = new Map(readModel.map(({ codeRegion, nomRegion }) => [codeRegion, nomRegion]))
+
+  return {
+    departements: readModel
+      .map(({ codeDepartement, nomDepartement }) => ({
+        label: `${codeDepartement} · ${nomDepartement}`,
+        value: codeDepartement,
+      }))
+      .toSorted((premier, second) => premier.value.localeCompare(second.value)),
+    regions: [...regions]
+      .map(([value, label]) => ({ label, value }))
+      .toSorted((premiere, seconde) => premiere.label.localeCompare(seconde.label, 'fr')),
   }
 }
 
@@ -123,6 +143,11 @@ export type StructureDuReseauViewModel = Readonly<{
   nom: string
   origine: string
   siret: string
+}>
+
+export type TerritoiresDUnHubViewModel = Readonly<{
+  departements: ReadonlyArray<LabelValue>
+  regions: ReadonlyArray<LabelValue>
 }>
 
 type StructureDeRattachementViewModel = Readonly<{

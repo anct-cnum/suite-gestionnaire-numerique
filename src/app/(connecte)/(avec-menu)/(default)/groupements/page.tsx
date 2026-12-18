@@ -7,9 +7,11 @@ import FilAriane from '@/components/vitrine/FilAriane/FilAriane'
 import { getSession, getSessionUtilisateurId } from '@/gateways/NextAuthAuthentificationGateway'
 import { PrismaGroupementsLoader } from '@/gateways/PrismaGroupementsLoader'
 import { PrismaMembreLoader } from '@/gateways/PrismaMembreLoader'
+import { PrismaRechercheTerritoiresLoader } from '@/gateways/PrismaRechercheTerritoiresLoader'
 import { PrismaUtilisateurLoader } from '@/gateways/PrismaUtilisateurLoader'
-import { groupementsPresenter } from '@/presenters/groupementsPresenter'
+import { groupementsPresenter, territoiresDUnHubPresenter } from '@/presenters/groupementsPresenter'
 import config from '@/use-cases/config.json'
+import { ListerDepartementsParRegion } from '@/use-cases/queries/ListerDepartementsParRegion'
 import { RecupererLesGroupements } from '@/use-cases/queries/RecupererLesGroupements'
 import { resoudreContexte } from '@/use-cases/queries/ResoudreContexte'
 
@@ -32,17 +34,24 @@ export default async function GroupementsController({ searchParams }: Props): Pr
 
   const { page, recherche } = await searchParams
   const numeroDePage = Number(page)
-  const readModel = await new RecupererLesGroupements(new PrismaGroupementsLoader()).handle({
-    limite: config.utilisateursParPage,
-    // Page de l'URL à partir de 1 ; une valeur invalide ramène à la première page.
-    page: Number.isInteger(numeroDePage) && numeroDePage > 0 ? numeroDePage - 1 : 0,
-    recherche: recherche?.trim() ?? '',
-  })
+  const [readModel, departementsParRegion] = await Promise.all([
+    new RecupererLesGroupements(new PrismaGroupementsLoader()).handle({
+      limite: config.utilisateursParPage,
+      // Page de l'URL à partir de 1 ; une valeur invalide ramène à la première page.
+      page: Number.isInteger(numeroDePage) && numeroDePage > 0 ? numeroDePage - 1 : 0,
+      recherche: recherche?.trim() ?? '',
+    }),
+    // Territoire d'un hub dans le drawer de création (#2464, RG10)
+    new ListerDepartementsParRegion(new PrismaRechercheTerritoiresLoader()).handle(),
+  ])
 
   return (
     <>
       <FilAriane items={[{ href: '/tableau-de-bord', label: 'Tableau de bord' }, { label: 'Groupements' }]} />
-      <Groupements viewModel={groupementsPresenter(readModel, config.utilisateursParPage)} />
+      <Groupements
+        territoires={territoiresDUnHubPresenter(departementsParRegion)}
+        viewModel={groupementsPresenter(readModel, config.utilisateursParPage)}
+      />
     </>
   )
 }

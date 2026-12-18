@@ -3,6 +3,7 @@ import { userEvent } from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import Groupements from './Groupements'
+import * as notification from '../shared/Notification/Notification'
 import { renderComponent } from '../testHelper'
 import { GroupementsViewModel } from '@/presenters/groupementsPresenter'
 
@@ -101,25 +102,88 @@ describe('liste des groupements', () => {
     // THEN
     expect(screen.queryAllByRole('navigation', { name: 'Pagination' })).toHaveLength(afficherLaPagination ? 1 : 0)
   })
+
+  it('« Créer un groupement » ouvre le drawer de création (#2464, lot 2)', async () => {
+    // GIVEN
+    afficherLaListe()
+    expect(screen.queryByRole('dialog', { name: 'Créer un groupement' })).not.toBeInTheDocument()
+
+    // WHEN
+    await userEvent.click(screen.getByRole('button', { name: 'Créer un groupement' }))
+
+    // THEN
+    const drawer = screen.getByRole('dialog', { name: 'Créer un groupement' })
+    expect(within(drawer).getByRole('button', { name: 'Créer le groupement' })).toBeDisabled()
+  })
+
+  it('après la création, le drawer se ferme, la création est annoncée et la liste rafraîchie (#2464, RG12)', async () => {
+    // GIVEN
+    const conceal = vi.fn<(withhold?: boolean, preventFocus?: boolean) => void>()
+    vi.stubGlobal('dsfr', () => ({ modal: { conceal } }))
+    const notifier = vi.spyOn(notification, 'Notification').mockImplementationOnce(() => undefined)
+    const refresh = vi.fn<() => void>()
+    afficherLaListe(
+      {},
+      { creerUnGroupementAction: vi.fn<() => Promise<ReadonlyArray<string>>>().mockResolvedValueOnce(['OK']), refresh }
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Créer un groupement' }))
+    await userEvent.type(screen.getByRole('textbox', { name: /Nom du groupement/u }), 'Familles rurales')
+
+    // WHEN
+    await userEvent.click(screen.getByRole('button', { name: 'Créer le groupement' }))
+
+    // THEN
+    expect(conceal).toHaveBeenCalledExactlyOnceWith(false, false)
+    expect(screen.queryByRole('dialog', { name: 'Créer un groupement' })).not.toBeInTheDocument()
+    expect(notifier).toHaveBeenCalledExactlyOnceWith('success', {
+      description: 'a été créé.',
+      title: 'Familles rurales ',
+    })
+    expect(refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('chaque ouverture du drawer repart d’un formulaire vide', async () => {
+    // GIVEN
+    afficherLaListe()
+    await userEvent.click(screen.getByRole('button', { name: 'Créer un groupement' }))
+    await userEvent.type(screen.getByRole('textbox', { name: /Nom du groupement/u }), 'Familles rurales')
+    await userEvent.click(screen.getByRole('button', { name: 'Fermer la fenêtre de création de groupement' }))
+    expect(screen.queryByRole('dialog', { name: 'Créer un groupement' })).not.toBeInTheDocument()
+
+    // WHEN
+    await userEvent.click(screen.getByRole('button', { name: 'Créer un groupement' }))
+
+    // THEN
+    expect(screen.getByRole('textbox', { name: /Nom du groupement/u })).toHaveValue('')
+  })
 })
 
 function afficherLaListe(
   override: Partial<GroupementsViewModel> = {},
-  contexte: Readonly<{ push?(url: string): void; searchParams?: URLSearchParams }> = {}
+  contexte: Readonly<{
+    creerUnGroupementAction?(): Promise<ReadonlyArray<string>>
+    push?(url: string): void
+    refresh?(): void
+    searchParams?: URLSearchParams
+  }> = {}
 ): void {
-  renderComponent(<Groupements viewModel={{ ...viewModel, ...override }} />, {
-    pathname: '/groupements',
-    router: {
-      back: vi.fn<() => void>(),
-      bfcacheId: '',
-      forward: vi.fn<() => void>(),
-      prefetch: vi.fn<() => void>(),
-      push: contexte.push ?? vi.fn<() => void>(),
-      refresh: vi.fn<() => void>(),
-      replace: vi.fn<() => void>(),
-    },
-    searchParams: contexte.searchParams ?? new URLSearchParams(),
-  })
+  renderComponent(
+    <Groupements territoires={{ departements: [], regions: [] }} viewModel={{ ...viewModel, ...override }} />,
+    {
+      creerUnGroupementAction: contexte.creerUnGroupementAction ?? vi.fn<() => Promise<ReadonlyArray<string>>>(),
+      pathname: '/groupements',
+      router: {
+        back: vi.fn<() => void>(),
+        bfcacheId: '',
+        forward: vi.fn<() => void>(),
+        prefetch: vi.fn<() => void>(),
+        push: contexte.push ?? vi.fn<() => void>(),
+        refresh: contexte.refresh ?? vi.fn<() => void>(),
+        replace: vi.fn<() => void>(),
+      },
+      searchParams: contexte.searchParams ?? new URLSearchParams(),
+    }
+  )
 }
 
 const viewModel: GroupementsViewModel = {

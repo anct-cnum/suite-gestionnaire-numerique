@@ -11,7 +11,10 @@ const DELAI_DE_SAISIE_EN_MILLISECONDES = 300
 // Champ de recherche d'une structure à ajouter au réseau (#2442) : motif combobox ARIA (liste de suggestions,
 // option active portée par aria-activedescendant), le focus reste dans le champ. La recherche part pendant la
 // saisie, à partir de 3 caractères ; la loupe et Entrée la relancent (RG3). Entrée choisit l'option active.
+// Aussi utilisé pour la structure de rattachement d'un groupement à créer (#2464, RG9), avec son libellé.
 export default function RechercheStructureARattacher({
+  indication = 'Nom, SIRET ou commune',
+  libelle = 'Structure',
   onEchap,
   onSelectionner,
   rechercher,
@@ -44,10 +47,10 @@ export default function RechercheStructureARattacher({
   return (
     <div className="fr-input-group">
       <label className="fr-label" htmlFor={idChamp} id={idLibelle}>
-        Structure
+        {libelle}
       </label>
       <p className="fr-hint-text fr-mb-1w" id={idIndication}>
-        Nom, SIRET ou commune
+        {indication}
       </p>
       <div className="fr-search-bar">
         <div className={styles.champ}>
@@ -233,6 +236,8 @@ export default function RechercheStructureARattacher({
 }
 
 type Props = Readonly<{
+  indication?: string
+  libelle?: string
   onEchap(): void
   onSelectionner(structure: null | StructureARattacherViewModel): void
   rechercher(terme: string): Promise<StructuresARattacherViewModel>
