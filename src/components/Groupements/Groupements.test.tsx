@@ -1,34 +1,149 @@
-import { render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { screen, within } from '@testing-library/react'
+import { userEvent } from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
 
 import Groupements from './Groupements'
+import { renderComponent } from '../testHelper'
+import { GroupementsViewModel } from '@/presenters/groupementsPresenter'
 
 describe('liste des groupements', () => {
-  it('affiche chaque groupement avec son type, son périmètre et un lien vers sa fiche', () => {
+  it('affiche les cartes de synthèse, la recherche et un tableau des groupements', () => {
     // WHEN
-    render(
-      <Groupements
-        viewModel={[
-          { id: 1, lien: '/groupements/1', nom: 'Hinaura', perimetre: 'Auvergne-Rhône-Alpes', type: 'Hub' },
-          {
-            id: 21,
-            lien: '/groupements/21',
-            nom: 'La Poste',
-            perimetre: '137 structures rattachées',
-            type: 'Grand réseau',
-          },
-        ]}
-      />
-    )
+    afficherLaListe()
 
     // THEN
     expect(screen.getByRole('heading', { level: 1, name: 'Groupements' })).toBeInTheDocument()
+    const cartes = screen.getByRole('list', { name: 'Synthèse des groupements' })
+    const [grandsReseaux, hubs] = within(cartes).getAllByRole('listitem')
+    expect(grandsReseaux.textContent).toBe('17Grands réseauxSur 31 groupements')
+    expect(hubs.textContent).toBe('14HubsSur 31 groupements')
+    expect(screen.getByRole('searchbox', { name: 'Rechercher un groupement' })).toBeInTheDocument()
+    const enTetes = screen.getAllByRole('columnheader')
+    expect(enTetes.map((enTete) => enTete.textContent)).toStrictEqual([
+      'Groupement',
+      'Structure de rattachement',
+      'Structures rattachées',
+      'Gestionnaires',
+      'Actions',
+    ])
+  })
+
+  it('affiche pour chaque groupement son type, sa structure de rattachement et ses gestionnaires', () => {
+    // WHEN
+    afficherLaListe()
+
+    // THEN
     const lignes = screen.getAllByRole('row')
     expect(lignes).toHaveLength(3)
-    expect(within(lignes[1]).getByRole('link', { name: 'Hinaura' })).toHaveAttribute('href', '/groupements/1')
-    expect(within(lignes[1]).getByRole('cell', { name: 'Hub' })).toBeInTheDocument()
-    expect(within(lignes[1]).getByRole('cell', { name: 'Auvergne-Rhône-Alpes' })).toBeInTheDocument()
-    expect(within(lignes[2]).getByRole('link', { name: 'La Poste' })).toHaveAttribute('href', '/groupements/21')
-    expect(within(lignes[2]).getByRole('cell', { name: '137 structures rattachées' })).toBeInTheDocument()
+    const [groupement, structure, structures, gestionnaires] = within(lignes[1]).getAllByRole('cell')
+    expect(groupement.textContent).toBe('La PosteGrand réseau')
+    expect(structure.textContent).toBe('La Poste · SiègeSIRET 35600000000048')
+    expect(within(structures).getByRole('link', { name: '480' })).toHaveAttribute('href', '/groupements/21')
+    expect(gestionnaires.textContent).toBe('2')
+    const [, structureAbsente] = within(lignes[2]).getAllByRole('cell')
+    expect(structureAbsente.textContent).toBe('Non renseignéeÀ compléter')
+  })
+
+  it('le bouton œil ouvre la fiche du groupement', () => {
+    // WHEN
+    afficherLaListe()
+
+    // THEN
+    const lien = screen.getByRole('link', { name: 'Voir le groupement La Poste' })
+    expect(lien).toHaveAttribute('href', '/groupements/21')
+    expect(lien).toHaveAttribute('title', 'Voir le groupement La Poste')
+  })
+
+  it('quand je recherche un groupement, la liste repart de la première page avec ma recherche', async () => {
+    // GIVEN
+    const push = vi.fn<(url: string) => void>()
+    afficherLaListe({}, { push, searchParams: new URLSearchParams('page=2') })
+
+    // WHEN
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Rechercher un groupement' }), ' croix ')
+    await userEvent.click(screen.getByRole('button', { name: 'Rechercher' }))
+
+    // THEN
+    expect(push).toHaveBeenCalledWith('/groupements?recherche=croix')
+  })
+
+  it('quand je vide la recherche, la liste affiche de nouveau tous les groupements', async () => {
+    // GIVEN
+    const push = vi.fn<(url: string) => void>()
+    afficherLaListe({}, { push, searchParams: new URLSearchParams('recherche=croix') })
+    const champ = screen.getByRole('searchbox', { name: 'Rechercher un groupement' })
+    expect(champ).toHaveValue('croix')
+
+    // WHEN
+    await userEvent.clear(champ)
+    await userEvent.click(screen.getByRole('button', { name: 'Rechercher' }))
+
+    // THEN
+    expect(push).toHaveBeenCalledWith('/groupements')
+  })
+
+  it('quand la recherche ne trouve rien, un message le dit à la place du tableau', () => {
+    // WHEN
+    afficherLaListe({ groupements: [], total: 0 })
+
+    // THEN
+    expect(screen.getByText('Aucun groupement ne correspond à votre recherche.')).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    { afficherLaPagination: true, intention: 'affiche' },
+    { afficherLaPagination: false, intention: 'n’affiche pas' },
+  ])('$intention la pagination selon le nombre de groupements trouvés', ({ afficherLaPagination }) => {
+    // WHEN
+    afficherLaListe({ afficherLaPagination, total: 31 })
+
+    // THEN
+    expect(screen.queryAllByRole('navigation', { name: 'Pagination' })).toHaveLength(afficherLaPagination ? 1 : 0)
   })
 })
+
+function afficherLaListe(
+  override: Partial<GroupementsViewModel> = {},
+  contexte: Readonly<{ push?(url: string): void; searchParams?: URLSearchParams }> = {}
+): void {
+  renderComponent(<Groupements viewModel={{ ...viewModel, ...override }} />, {
+    pathname: '/groupements',
+    router: {
+      back: vi.fn<() => void>(),
+      bfcacheId: '',
+      forward: vi.fn<() => void>(),
+      prefetch: vi.fn<() => void>(),
+      push: contexte.push ?? vi.fn<() => void>(),
+      refresh: vi.fn<() => void>(),
+      replace: vi.fn<() => void>(),
+    },
+    searchParams: contexte.searchParams ?? new URLSearchParams(),
+  })
+}
+
+const viewModel: GroupementsViewModel = {
+  afficherLaPagination: false,
+  groupements: [
+    {
+      id: 21,
+      lien: '/groupements/21',
+      nom: 'La Poste',
+      nombreDeGestionnaires: '2',
+      nombreDeStructures: '480',
+      structureDeRattachement: { identifiant: 'SIRET 35600000000048', nom: 'La Poste · Siège' },
+      type: 'Grand réseau',
+    },
+    {
+      id: 24,
+      lien: '/groupements/24',
+      nom: 'Familles rurales',
+      nombreDeGestionnaires: '0',
+      nombreDeStructures: '126',
+      structureDeRattachement: { identifiant: 'À compléter', nom: 'Non renseignée' },
+      type: 'Grand réseau',
+    },
+  ],
+  synthese: { grandsReseaux: '17', hubs: '14', surLeTotal: 'Sur 31 groupements' },
+  total: 2,
+}
