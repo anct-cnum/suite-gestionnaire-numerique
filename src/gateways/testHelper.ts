@@ -569,6 +569,21 @@ export function actionRecordFactory(
   }
 }
 
+// main.activites_coop est une vue dataspace sur coop.activites (#1808) : les migrations Prisma ne la
+// créent pas, une base de test neuve ne l'a donc pas. On en matérialise les colonnes lues par les
+// loaders, dans la transaction du test (retirée au ROLLBACK) ; sans effet si la relation existe déjà.
+export async function materialiserActivitesCoop(): Promise<void> {
+  await prisma.$executeRaw`CREATE TABLE IF NOT EXISTS main.activites_coop (
+    personne_id integer,
+    lieu_id integer,
+    lieu_code_insee varchar(5),
+    type varchar(100) NOT NULL,
+    date date NOT NULL,
+    duree integer NOT NULL,
+    type_lieu varchar(100) NOT NULL
+  )`
+}
+
 // Simule le schéma coop post-bascule ADR-002 (colonnes int dual-write) : tables minimales sans FK
 // (les vraies vivent côté coop) — seules les colonnes détectées par le repointage comptent. Deux
 // activités et un emploi pointent `structureId`. À appeler sous le verrou consultatif 420001, que

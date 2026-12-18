@@ -1,12 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { PrismaCommunesCoopLoader } from './PrismaCommunesCoopLoader'
-import { creerUnePersonne, creerUnePersonneAffectation, creerUneStructure, creerUnGroupement } from './testHelper'
+import {
+  creerUnePersonne,
+  creerUnePersonneAffectation,
+  creerUneStructure,
+  creerUnGroupement,
+  materialiserActivitesCoop,
+} from './testHelper'
 import prisma from '../../prisma/prismaClient'
 import { ScopeFiltre } from '@/use-cases/queries/ResoudreContexte'
 
 describe('communes coop loader : périmètre', () => {
-  beforeEach(async () => prisma.$queryRaw`START TRANSACTION`)
+  beforeEach(async () => {
+    await prisma.$queryRaw`START TRANSACTION`
+    await materialiserActivitesCoop()
+  })
 
   afterEach(async () => prisma.$queryRaw`ROLLBACK TRANSACTION`)
 
