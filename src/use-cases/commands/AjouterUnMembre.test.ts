@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unused-vars, @typescript-eslint/require-await */
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { AjouterUnMembre } from './AjouterUnMembre'
+import { AjouterUnMembre, StructureLisibleLoader } from './AjouterUnMembre'
 import { GetGouvernanceRepository } from './shared/GouvernanceRepository'
 import {
   ChoixContactData,
@@ -34,6 +34,8 @@ describe('ajouter un membre', () => {
     spiedStructureIdLinked = null
     spiedContactsMisAJour = null
     structureExistante = null
+    structureLisible = true
+    spiedStructureLue = null
   })
 
   it('étant donné une structure existante, quand un membre est créé avec des modifications de contacts, alors les contacts de la structure sont mis à jour', async () => {
@@ -52,7 +54,8 @@ describe('ajouter un membre', () => {
       new MembreRepositorySpy(),
       new StructureExistanteRepositorySpy(),
       new TransactionRepositorySpy(),
-      new BanGeocodingGatewaySpy()
+      new BanGeocodingGatewaySpy(),
+      new StructureLisibleLoaderSpy()
     )
 
     // WHEN
@@ -76,7 +79,117 @@ describe('ajouter un membre', () => {
 
     // THEN
     expect(result).toBe('OK')
+    expect(spiedStructureLue).toBe(123)
     expect(spiedContactsMisAJour).toStrictEqual({ modifications: contacts, structureId: 123 })
+    expect(spiedMembreCreated).not.toBeNull()
+  })
+
+  it.each<Readonly<{ contacts: ModificationsContactsStructure; intention: string }>>([
+    {
+      contacts: {
+        aAjouter: [],
+        aModifier: [{ email: 'modifie@example.com', fonction: 'Directeur', id: 7, nom: 'Dupont', prenom: 'Jean' }],
+        aSupprimer: [],
+      },
+      intention: 'modifier',
+    },
+    { contacts: { aAjouter: [], aModifier: [], aSupprimer: [8] }, intention: 'supprimer' },
+  ])(
+    'étant donné une structure existante hors du périmètre du gestionnaire, quand il veut $intention un de ses contacts, alors l’ajout du membre est refusé',
+    async ({ contacts }) => {
+      // GIVEN
+      const siret = '12345678901234'
+      structureExistante = { id: 123, identifiantEtablissement: siret }
+      structureLisible = false
+
+      const ajouterUnMembre = new AjouterUnMembre(
+        new GestionnaireRepositorySpy(),
+        new GouvernanceRepositorySpy(),
+        new MembreRepositorySpy(),
+        new StructureExistanteRepositorySpy(),
+        new TransactionRepositorySpy(),
+        new BanGeocodingGatewaySpy(),
+        new StructureLisibleLoaderSpy()
+      )
+
+      // WHEN
+      const result = await ajouterUnMembre.handle({
+        contacts,
+        entreprise: entreprise(siret),
+        uidGestionnaire,
+        uidGouvernance,
+      })
+
+      // THEN
+      expect(result).toBe('contactsDeLaStructureNonModifiables')
+      expect(spiedStructureLue).toBe(123)
+      expect(spiedContactsMisAJour).toBeNull()
+      expect(spiedMembreCreated).toBeNull()
+    }
+  )
+
+  it('étant donné une structure existante hors du périmètre du gestionnaire, quand il lui ajoute des contacts, alors le membre est créé avec ces contacts', async () => {
+    // GIVEN
+    const siret = '12345678901234'
+    structureExistante = { id: 123, identifiantEtablissement: siret }
+    structureLisible = false
+    const contacts: ModificationsContactsStructure = {
+      aAjouter: [{ email: 'nouveau@example.com', fonction: 'Chargée de mission', nom: 'Durand', prenom: 'Léa' }],
+      aModifier: [],
+      aSupprimer: [],
+    }
+
+    const ajouterUnMembre = new AjouterUnMembre(
+      new GestionnaireRepositorySpy(),
+      new GouvernanceRepositorySpy(),
+      new MembreRepositorySpy(),
+      new StructureExistanteRepositorySpy(),
+      new TransactionRepositorySpy(),
+      new BanGeocodingGatewaySpy(),
+      new StructureLisibleLoaderSpy()
+    )
+
+    // WHEN
+    const result = await ajouterUnMembre.handle({
+      contacts,
+      entreprise: entreprise(siret),
+      uidGestionnaire,
+      uidGouvernance,
+    })
+
+    // THEN
+    expect(result).toBe('OK')
+    expect(spiedContactsMisAJour).toStrictEqual({ modifications: contacts, structureId: 123 })
+    expect(spiedMembreCreated).not.toBeNull()
+  })
+
+  it('étant donné aucune structure existante pour ce SIRET, quand un membre est créé avec des modifications de contacts, alors le périmètre n’est pas consulté', async () => {
+    // GIVEN
+    const siret = '98765432109876'
+    structureLisible = false
+    const contacts: ModificationsContactsStructure = { aAjouter: [], aModifier: [], aSupprimer: [8] }
+
+    const ajouterUnMembre = new AjouterUnMembre(
+      new GestionnaireRepositorySpy(),
+      new GouvernanceRepositorySpy(),
+      new MembreRepositorySpy(),
+      new StructureNouvelleRepositorySpy(),
+      new TransactionRepositorySpy(),
+      new BanGeocodingGatewaySpy(),
+      new StructureLisibleLoaderSpy()
+    )
+
+    // WHEN
+    const result = await ajouterUnMembre.handle({
+      contacts,
+      entreprise: entreprise(siret),
+      uidGestionnaire,
+      uidGouvernance,
+    })
+
+    // THEN
+    expect(result).toBe('OK')
+    expect(spiedStructureLue).toBeNull()
     expect(spiedMembreCreated).not.toBeNull()
   })
 
@@ -91,7 +204,8 @@ describe('ajouter un membre', () => {
       new MembreRepositorySpy(),
       new StructureExistanteRepositorySpy(),
       new TransactionRepositorySpy(),
-      new BanGeocodingGatewaySpy()
+      new BanGeocodingGatewaySpy(),
+      new StructureLisibleLoaderSpy()
     )
 
     // WHEN
@@ -127,7 +241,8 @@ describe('ajouter un membre', () => {
       new MembreAvecStructureRepositorySpy(),
       new StructureExistanteRepositorySpy(),
       new TransactionRepositorySpy(),
-      new BanGeocodingGatewaySpy()
+      new BanGeocodingGatewaySpy(),
+      new StructureLisibleLoaderSpy()
     )
 
     // WHEN
@@ -175,7 +290,8 @@ describe('ajouter un membre', () => {
       new MembreAvecNouvelleStructureRepositorySpy(),
       new StructureNouvelleRepositorySpy(),
       new TransactionRepositorySpy(),
-      new BanGeocodingGatewaySpy()
+      new BanGeocodingGatewaySpy(),
+      new StructureLisibleLoaderSpy()
     )
 
     // WHEN
@@ -224,7 +340,8 @@ describe('ajouter un membre', () => {
       new MembreRepositorySpy(),
       new StructureSansResultatRepositorySpy(),
       new TransactionRepositorySpy(),
-      new BanGeocodingGatewaySpy()
+      new BanGeocodingGatewaySpy(),
+      new StructureLisibleLoaderSpy()
     )
 
     // WHEN
@@ -261,6 +378,30 @@ describe('ajouter un membre', () => {
 })
 
 const uidGouvernance = 'gouvernanceFooId'
+let structureLisible: boolean
+let spiedStructureLue: null | number
+
+function entreprise(siret: string): Parameters<AjouterUnMembre['handle']>[0]['entreprise'] {
+  return {
+    adresse: '123 rue de la Paix',
+    categorieJuridiqueCode: '5710',
+    categorieJuridiqueUniteLegale: 'SAS',
+    codeInsee: '75101',
+    codePostal: '75001',
+    commune: 'Paris',
+    nom: 'Entreprise Test',
+    nomVoie: 'RUE DE LA PAIX',
+    numeroVoie: '123',
+    siret,
+  }
+}
+
+class StructureLisibleLoaderSpy implements StructureLisibleLoader {
+  async estLisible(structureId: number): Promise<boolean> {
+    spiedStructureLue = structureId
+    return Promise.resolve(structureLisible)
+  }
+}
 const uidGestionnaire = 1
 let spiedMembreCreated: Membre | null
 let spiedEntrepriseData: EntrepriseData | undefined

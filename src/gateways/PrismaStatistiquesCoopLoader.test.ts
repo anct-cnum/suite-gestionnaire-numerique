@@ -40,7 +40,8 @@ describe('statistiques coop loader', () => {
       ADD COLUMN IF NOT EXISTS lieu_code_insee text,
       ADD COLUMN IF NOT EXISTS type_lieu text,
       ADD COLUMN IF NOT EXISTS materiel text[],
-      ADD COLUMN IF NOT EXISTS thematiques coop.thematique[]`
+      ADD COLUMN IF NOT EXISTS thematiques coop.thematique[],
+      ADD COLUMN IF NOT EXISTS structure_employeuse_main_id integer`
     await prisma.$executeRaw`CREATE TABLE IF NOT EXISTS coop.accompagnements (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       activite_id uuid,
@@ -273,6 +274,38 @@ describe('statistiques coop loader', () => {
 
     // THEN
     expect(resultat.totaux.activites.total).toBe(attendu)
+  })
+
+  it('filtre les activités d’une structure co-porteuse : celles des départements co-portés et celles de sa structure, où qu’elles aient lieu', async () => {
+    // GIVEN
+    await prisma.$executeRaw`UPDATE coop.activites SET structure_employeuse_main_id = 244601 WHERE id = ${A5}::uuid`
+    const loader = new PrismaStatistiquesCoopLoader()
+
+    // WHEN
+    const resultat = await loader.recupererStatistiques({
+      au: '2025-03-31',
+      departementsOuStructureEmployeuse: { departements: ['01'], structureEmployeuse: 244601 },
+      du: '2025-03-01',
+    })
+
+    // THEN
+    expect(resultat.totaux.activites.total).toBe(2)
+  })
+
+  it('filtre les activités d’une structure co-porteuse sans département co-porté : celles de sa structure seulement', async () => {
+    // GIVEN
+    await prisma.$executeRaw`UPDATE coop.activites SET structure_employeuse_main_id = 244601 WHERE id = ${A5}::uuid`
+    const loader = new PrismaStatistiquesCoopLoader()
+
+    // WHEN
+    const resultat = await loader.recupererStatistiques({
+      au: '2025-03-31',
+      departementsOuStructureEmployeuse: { departements: [], structureEmployeuse: 244601 },
+      du: '2025-03-01',
+    })
+
+    // THEN
+    expect(resultat.totaux.activites.total).toBe(1)
   })
 
   it('renvoie des proportions à zéro quand aucune activité ne correspond', async () => {

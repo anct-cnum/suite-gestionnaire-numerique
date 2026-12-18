@@ -14,16 +14,15 @@ export interface ScopeLoader {
   >
 }
 
+// Périmètre de lecture des listes, fiches, exports, statistiques et tableau de bord (MIN-ADR-009).
+// « structure_et_departements » : gestionnaire d'une structure co-porteuse, qui voit sa structure ∪ les
+// départements qu'elle co-porte ; être simple membre d'une gouvernance n'ajoute rien (#2092, #2446).
 export type ScopeFiltre =
   | Readonly<{ codes: ReadonlyArray<string>; type: 'departemental' }>
+  | Readonly<{ codesCoportes: ReadonlyArray<string>; id: number; type: 'structure_et_departements' }>
   | Readonly<{ id: number; type: 'reseau' }>
   | Readonly<{ id: number; type: 'structure' }>
   | Readonly<{ type: 'national' }>
-
-// Périmètre des écrans lieux (#2092) : un gestionnaire de structure co-porteur voit les lieux des départements
-// qu'il co-porte ∪ les lieux de sa structure ; être simple membre n'ajoute aucun lieu.
-export type ScopeLieux =
-  Readonly<{ codesCoportes: ReadonlyArray<string>; id: number; type: 'structure_et_departements' }> | ScopeFiltre
 
 export class Contexte {
   readonly isBetaTesteur: boolean
@@ -59,6 +58,13 @@ export class Contexte {
 
   codesDepartementsCoportes(): ReadonlyArray<string> {
     return this.scopes.flatMap((scope) => (scope.type === 'coporteur' && 'code' in scope ? [scope.code] : []))
+  }
+
+  // Départements entiers du périmètre de lecture (tableau de bord, recherche de territoire, chiffres
+  // départementaux) : ceux qu'un gestionnaire de structure co-porte, jamais ceux où sa structure n'est que
+  // simple membre (MIN-ADR-009) ; les autres rôles gardent leurs départements.
+  codesDepartementsDuPerimetre(): ReadonlyArray<string> {
+    return this.role === 'gestionnaire_structure' ? this.codesDepartementsCoportes() : this.codesDepartements()
   }
 
   codeTerritoire(): string {
@@ -200,21 +206,12 @@ export class Contexte {
     if (this.role === 'gestionnaire_groupement') {
       return this.scopeFiltreGroupement()
     }
-    if (this.estGestionnaireStructureSansCoportage()) {
-      return { id: this.idStructure(), type: 'structure' }
+    if (this.role === 'gestionnaire_structure') {
+      return this.estCoporteur()
+        ? { codesCoportes: this.codesDepartementsCoportes(), id: this.idStructure(), type: 'structure_et_departements' }
+        : { id: this.idStructure(), type: 'structure' }
     }
     return { codes: this.codesDepartements(), type: 'departemental' }
-  }
-
-  scopeLieux(): ScopeLieux {
-    if (this.role === 'gestionnaire_structure' && this.estCoporteur()) {
-      return {
-        codesCoportes: this.codesDepartementsCoportes(),
-        id: this.idStructure(),
-        type: 'structure_et_departements',
-      }
-    }
-    return this.scopeFiltre()
   }
 
   // Un hub voit son territoire, un grand réseau ses structures (DS-ADR-005). Sans territoire ni structure,

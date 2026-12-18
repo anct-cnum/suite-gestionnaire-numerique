@@ -54,23 +54,12 @@ export async function recupererStatistiques(
     // Traduire les IDs SGN en coop_ids (UUIDs du schéma coop)
     const lieuxCoopIds = filtres.lieux ? await new PrismaLieuxCoopLoader().recupererCoopIds(filtres.lieux) : []
 
-    // Scope implicite → filtres Coop
-    let departementsDuScope: ReadonlyArray<string> | undefined
-    if (filtres.scopeFiltre.type === 'departemental' && !filtres.departements) {
-      departementsDuScope = [...filtres.scopeFiltre.codes]
-    }
-
-    // Filtre à la maille activité (structure_employeuse_main_id), pas médiateur : un médiateur ayant eu
-    // plusieurs employeurs ne doit compter que pour les activités réalisées pour celle-ci.
-    const structuresEmployeusesFiltre = await structuresEmployeusesDuScope(filtres)
-
     const coopFiltres: StatistiquesFilters = {
+      ...(await perimetreDesActivites(filtres)),
       au: filtres.au,
       communes: filtres.communes,
-      departements: filtres.departements ?? departementsDuScope,
       du: filtres.du,
       lieux: lieuxCoopIds.length > 0 ? lieuxCoopIds : undefined,
-      structuresEmployeuses: structuresEmployeusesFiltre,
       tags: filtres.tags,
       thematiqueAdministratives: filtres.thematiqueAdministratives,
       thematiqueNonAdministratives: filtres.thematiqueNonAdministratives,
@@ -105,33 +94,57 @@ export type StatistiquesSearchParams = Readonly<{
   types?: string
 }>
 
-async function structuresEmployeusesDuScope(
+// Scope implicite → filtres Coop. Les structures employeuses sont filtrées à la maille activité
+// (structure_employeuse_main_id), pas médiateur : un médiateur ayant eu plusieurs employeurs ne doit compter
+// que pour les activités réalisées pour celle-ci. Aucune structure ne porte l'identifiant 0 : un périmètre
+// vide ne compte aucune activité, jamais la vue France.
+async function perimetreDesActivites(
   filtres: StatistiquesPageFilters
-): Promise<ReadonlyArray<string> | undefined> {
-  const { scopeFiltre, structuresEmployeuses } = filtres
-  if (scopeFiltre.type === 'reseau') {
-    const idsDuReseau = await new PrismaStructuresEmployeusesCoopLoader().recupererIdsDuReseau(scopeFiltre.id)
-    const choisies = structuresEmployeuses ?? idsDuReseau
-    const autorisees = choisies.filter((id) => idsDuReseau.includes(id))
-    // Une liste vide vaudrait « aucun filtre », donc la vue France : aucune structure ne porte l'identifiant 0.
-    return autorisees.length > 0 ? autorisees : ['0']
+): Promise<Pick<StatistiquesFilters, 'departements' | 'departementsOuStructureEmployeuse' | 'structuresEmployeuses'>> {
+  const { departements, scopeFiltre, structuresEmployeuses } = filtres
+  switch (scopeFiltre.type) {
+    case 'departemental':
+      return scopeFiltre.codes.length === 0
+        ? { structuresEmployeuses: [AUCUNE_STRUCTURE] }
+        : { departements: departements ?? scopeFiltre.codes, structuresEmployeuses }
+    case 'national':
+      return { departements, structuresEmployeuses }
+    case 'reseau': {
+      const idsDuReseau = await new PrismaStructuresEmployeusesCoopLoader().recupererIdsDuReseau(scopeFiltre.id)
+      const autorisees = (structuresEmployeuses ?? idsDuReseau).filter((id) => idsDuReseau.includes(id))
+      return { departements, structuresEmployeuses: autorisees.length > 0 ? autorisees : [AUCUNE_STRUCTURE] }
+    }
+    case 'structure':
+      return { departements, structuresEmployeuses: structuresEmployeuses ?? [String(scopeFiltre.id)] }
+    case 'structure_et_departements':
+      // Un département choisi (parmi ceux qu'elle co-porte) restreint la vue à ce département.
+      return departements === undefined
+        ? {
+            departementsOuStructureEmployeuse: {
+              departements: scopeFiltre.codesCoportes,
+              structureEmployeuse: scopeFiltre.id,
+            },
+            structuresEmployeuses,
+          }
+        : { departements, structuresEmployeuses }
   }
-  return structuresEmployeuses ?? (scopeFiltre.type === 'structure' ? [String(scopeFiltre.id)] : undefined)
 }
+
+const AUCUNE_STRUCTURE = '0'
 
 // Un utilisateur ne peut pas filtrer au-delà de son scope via les search params de l'URL.
 function departementsAutorises(departements: ReadonlyArray<string>, scopeFiltre: ScopeFiltre): ReadonlyArray<string> {
-  if (scopeFiltre.type === 'national') {
-    return departements
+  switch (scopeFiltre.type) {
+    case 'departemental':
+      return departements.filter((code) => scopeFiltre.codes.includes(code))
+    // Grand réseau (#2372 RG8) : le filtre département s'ajoute à celui des structures du réseau, toujours
+    // appliqué (perimetreDesActivites) ; il ne peut donc que restreindre le périmètre.
+    case 'national':
+    case 'reseau':
+      return departements
+    case 'structure':
+      return []
+    case 'structure_et_departements':
+      return departements.filter((code) => scopeFiltre.codesCoportes.includes(code))
   }
-  if (scopeFiltre.type === 'departemental') {
-    const codesAutorises = new Set(scopeFiltre.codes)
-    return departements.filter((code) => codesAutorises.has(code))
-  }
-  // Grand réseau (#2372 RG8) : le filtre département s'ajoute à celui des structures du réseau, toujours
-  // appliqué (structuresEmployeusesDuScope) ; il ne peut donc que restreindre le périmètre.
-  if (scopeFiltre.type === 'reseau') {
-    return departements
-  }
-  return []
 }

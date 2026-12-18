@@ -29,12 +29,12 @@ export default async function TableauDeBordGouvernanceController({ params }: Pro
   const utilisateur = await utilisateurLoader.findById(await getSessionUtilisateurId())
 
   const contexte = await resoudreContexte(utilisateur, new PrismaMembreLoader())
-  const codesDepartements = contexte.codesDepartements()
+  const codesDepartements = contexte.codesDepartementsDuPerimetre()
   const perimetre = perimetreRechercheDuContexte(contexte)
 
   // Accès aligné sur le périmètre de recherche (source d'autorité unique) : un territoire
-  // proposé par le sélecteur est toujours navigable. On conserve codesDepartements() pour
-  // les rôles sans périmètre de recherche (ex. gestionnaire_region).
+  // proposé par le sélecteur est toujours navigable. Les départements du périmètre de lecture
+  // excluent ceux où une structure n'est que simple membre (MIN-ADR-009).
   const dansPerimetre =
     perimetre !== null && (perimetre.type === 'complet' || perimetre.codesDepartement.includes(code))
 

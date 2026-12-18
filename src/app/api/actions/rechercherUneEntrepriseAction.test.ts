@@ -1,26 +1,28 @@
 import { describe, expect, it } from 'vitest'
 
 import { rechercherUneEntrepriseAction } from './rechercherUneEntrepriseAction'
+import * as lectureStructure from './shared/peutLireLaStructure'
 import * as ssoGateway from '@/gateways/NextAuthAuthentificationGateway'
-import { RechercherUneEntreprise } from '@/use-cases/queries/RechercherUneEntreprise'
+import { PrismaStructureLoader } from '@/gateways/PrismaStructureLoader'
+import { EntrepriseReadModel, RechercherUneEntreprise } from '@/use-cases/queries/RechercherUneEntreprise'
 
 describe('rechercher une entreprise action', () => {
-  it('étant donné un visiteur non connecté, quand il recherche une entreprise, alors la recherche est refusée', async () => {
+  it('étant donné un visiteur sans compte actif, quand il recherche une entreprise, alors la recherche est refusée', async () => {
     // GIVEN
-    vi.spyOn(ssoGateway, 'getSession').mockResolvedValueOnce(null)
+    vi.spyOn(ssoGateway, 'getSessionUtilisateurId').mockRejectedValueOnce(new Error('Utilisateur non trouvé'))
     vi.spyOn(RechercherUneEntreprise.prototype, 'handle')
 
     // WHEN
-    const resultat = await rechercherUneEntrepriseAction({ siret: '13002603200016' })
+    const recherche = rechercherUneEntrepriseAction({ siret: '13002603200016' })
 
     // THEN
-    expect(resultat).toStrictEqual(['Vous devez être connecté pour rechercher une entreprise'])
+    await expect(recherche).rejects.toThrow('Utilisateur non trouvé')
     expect(RechercherUneEntreprise.prototype.handle).not.toHaveBeenCalled()
   })
 
-  it('étant donné un utilisateur connecté, quand il recherche une entreprise, alors la recherche est effectuée', async () => {
+  it('étant donné un utilisateur connecté, quand il recherche une entreprise inconnue, alors aucune entreprise n’est trouvée', async () => {
     // GIVEN
-    vi.spyOn(ssoGateway, 'getSession').mockResolvedValueOnce({ user: {} as ssoGateway.Profile })
+    vi.spyOn(ssoGateway, 'getSessionUtilisateurId').mockResolvedValueOnce(1)
     vi.spyOn(RechercherUneEntreprise.prototype, 'handle').mockResolvedValueOnce({ estTrouvee: false })
 
     // WHEN
@@ -30,4 +32,110 @@ describe('rechercher une entreprise action', () => {
     expect(RechercherUneEntreprise.prototype.handle).toHaveBeenCalledWith({ siret: '13002603200016' })
     expect(resultat).toStrictEqual(['Aucune entreprise trouvée avec cet identifiant'])
   })
+
+  it('étant donné une structure lisible par l’utilisateur, quand il recherche son SIRET, alors ses contacts existants sont renvoyés', async () => {
+    // GIVEN
+    vi.spyOn(ssoGateway, 'getSessionUtilisateurId').mockResolvedValueOnce(1)
+    vi.spyOn(RechercherUneEntreprise.prototype, 'handle').mockResolvedValueOnce(entreprise)
+    vi.spyOn(PrismaStructureLoader.prototype, 'contactsExistantsParSiret').mockResolvedValueOnce({
+      contacts: [contactExistant],
+      structureId: 244641,
+    })
+    vi.spyOn(lectureStructure, 'peutLireLaStructure').mockResolvedValueOnce(true)
+
+    // WHEN
+    const resultat = await rechercherUneEntrepriseAction({ siret: '13002603200016' })
+
+    // THEN
+    expect(PrismaStructureLoader.prototype.contactsExistantsParSiret).toHaveBeenCalledWith('13002603200016')
+    expect(lectureStructure.peutLireLaStructure).toHaveBeenCalledWith(244641)
+    expect(resultat).toStrictEqual({ ...entrepriseViewModel, contactsExistants: [contactExistant] })
+  })
+
+  it('étant donné une structure hors du périmètre de l’utilisateur, quand il recherche son SIRET, alors l’entreprise est renvoyée sans ses contacts', async () => {
+    // GIVEN
+    vi.spyOn(ssoGateway, 'getSessionUtilisateurId').mockResolvedValueOnce(1)
+    vi.spyOn(RechercherUneEntreprise.prototype, 'handle').mockResolvedValueOnce(entreprise)
+    vi.spyOn(PrismaStructureLoader.prototype, 'contactsExistantsParSiret').mockResolvedValueOnce({
+      contacts: [contactExistant],
+      structureId: 244641,
+    })
+    vi.spyOn(lectureStructure, 'peutLireLaStructure').mockResolvedValueOnce(false)
+
+    // WHEN
+    const resultat = await rechercherUneEntrepriseAction({ siret: '13002603200016' })
+
+    // THEN
+    expect(resultat).toStrictEqual(entrepriseViewModel)
+  })
+
+  it('étant donné une structure lisible sans contact, quand l’utilisateur recherche son SIRET, alors l’entreprise est renvoyée sans contacts', async () => {
+    // GIVEN
+    vi.spyOn(ssoGateway, 'getSessionUtilisateurId').mockResolvedValueOnce(1)
+    vi.spyOn(RechercherUneEntreprise.prototype, 'handle').mockResolvedValueOnce(entreprise)
+    vi.spyOn(PrismaStructureLoader.prototype, 'contactsExistantsParSiret').mockResolvedValueOnce({
+      contacts: [],
+      structureId: 244641,
+    })
+    vi.spyOn(lectureStructure, 'peutLireLaStructure').mockResolvedValueOnce(true)
+
+    // WHEN
+    const resultat = await rechercherUneEntrepriseAction({ siret: '13002603200016' })
+
+    // THEN
+    expect(resultat).toStrictEqual(entrepriseViewModel)
+  })
+
+  it('étant donné une entreprise sans structure connue, quand l’utilisateur recherche son SIRET, alors l’entreprise est renvoyée sans contacts', async () => {
+    // GIVEN
+    vi.spyOn(ssoGateway, 'getSessionUtilisateurId').mockResolvedValueOnce(1)
+    vi.spyOn(RechercherUneEntreprise.prototype, 'handle').mockResolvedValueOnce(entreprise)
+    vi.spyOn(PrismaStructureLoader.prototype, 'contactsExistantsParSiret').mockResolvedValueOnce(null)
+    const peutLire = vi.spyOn(lectureStructure, 'peutLireLaStructure')
+
+    // WHEN
+    const resultat = await rechercherUneEntrepriseAction({ siret: '13002603200016' })
+
+    // THEN
+    expect(resultat).toStrictEqual(entrepriseViewModel)
+    expect(peutLire).not.toHaveBeenCalled()
+  })
 })
+
+const entreprise: EntrepriseReadModel = {
+  activitePrincipale: '84.11Z',
+  activitePrincipaleLibelle: 'Administration publique générale',
+  adresse: '1 rue de la Paix 75001 Paris',
+  categorieJuridiqueCode: '7210',
+  categorieJuridiqueLibelle: 'Commune',
+  codeInsee: '75101',
+  codePostal: '75001',
+  commune: 'Paris',
+  denomination: 'Commune de test',
+  identifiant: '13002603200016',
+  nomVoie: 'rue de la Paix',
+  numeroVoie: '1',
+}
+
+const entrepriseViewModel = {
+  activitePrincipale: '84.11Z',
+  activitePrincipaleLibelle: 'Administration publique générale',
+  adresse: '1 rue de la Paix 75001 Paris',
+  categorieJuridiqueCode: '7210',
+  categorieJuridiqueLibelle: 'Commune',
+  codeInsee: '75101',
+  codePostal: '75001',
+  commune: 'Paris',
+  denomination: 'Commune de test',
+  identifiant: '13002603200016',
+  nomVoie: 'rue de la Paix',
+  numeroVoie: '1',
+}
+
+const contactExistant = {
+  email: 'lea.durand@example.com',
+  fonction: 'Directrice',
+  id: 12,
+  nom: 'Durand',
+  prenom: 'Léa',
+}

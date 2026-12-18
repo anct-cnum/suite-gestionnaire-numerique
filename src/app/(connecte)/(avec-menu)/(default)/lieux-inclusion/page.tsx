@@ -25,7 +25,7 @@ export default async function LieuxInclusionController(): Promise<ReactElement> 
   const utilisateur = await utilisateurLoader.findById(await getSessionUtilisateurId())
 
   const contexte = await resoudreContexte(utilisateur, new PrismaMembreLoader())
-  const codesDepartements = contexte.codesDepartements()
+  const codesDepartements = contexte.codesDepartementsDuPerimetre()
 
   const loader = new PrismaLieuxInclusionNumeriqueLoader()
 

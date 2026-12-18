@@ -56,24 +56,32 @@ export class PrismaDonneesGroupementLoader {
 // Mêmes règles que PrismaStatistiquesCoopLoader : localisation de l'activité pour un territoire,
 // structure employeuse pour un réseau.
 function jointureActivites(scopeFiltre: ScopeFiltre): Prisma.Sql {
-  return scopeFiltre.type === 'departemental'
+  return scopeFiltre.type === 'departemental' || scopeFiltre.type === 'structure_et_departements'
     ? Prisma.sql`LEFT JOIN coop.lieu_inclusion str ON str.id = a.structure_id`
     : Prisma.empty
 }
 
 function conditionActivites(scopeFiltre: ScopeFiltre): Prisma.Sql {
   switch (scopeFiltre.type) {
-    case 'departemental': {
-      const motifs = scopeFiltre.codes.map((code) => `${code}%`)
-      return motifs.length === 0
-        ? Prisma.sql`FALSE`
-        : Prisma.sql`COALESCE(str.code_insee, a.lieu_code_insee) LIKE ANY (ARRAY[${Prisma.join(motifs)}]::text[])`
-    }
+    case 'departemental':
+      return activiteDansLesDepartements(scopeFiltre.codes)
     case 'national':
       return Prisma.sql`TRUE`
     case 'reseau':
       return Prisma.sql`a.structure_employeuse_main_id IN (${structuresDuReseau(scopeFiltre.id)})`
     case 'structure':
       return Prisma.sql`a.structure_employeuse_main_id = ${scopeFiltre.id}`
+    case 'structure_et_departements':
+      return Prisma.sql`(
+        ${activiteDansLesDepartements(scopeFiltre.codesCoportes)}
+        OR a.structure_employeuse_main_id = ${scopeFiltre.id}
+      )`
   }
+}
+
+function activiteDansLesDepartements(codes: ReadonlyArray<string>): Prisma.Sql {
+  const motifs = codes.map((code) => `${code}%`)
+  return motifs.length === 0
+    ? Prisma.sql`FALSE`
+    : Prisma.sql`COALESCE(str.code_insee, a.lieu_code_insee) LIKE ANY (ARRAY[${Prisma.join(motifs)}]::text[])`
 }

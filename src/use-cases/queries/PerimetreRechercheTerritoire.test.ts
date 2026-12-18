@@ -37,8 +37,8 @@ describe('périmètre de recherche territoriale du contexte', () => {
       scopes: [],
     },
     {
-      intention: 'un coporteur est limité aux départements de ses gouvernances',
-      perimetreAttendu: { codesDepartement: ['69', '71'], type: 'departements' },
+      intention: 'un coporteur est limité aux départements qu’il co-porte, sans ceux où il est simple membre',
+      perimetreAttendu: { codesDepartement: ['69'], type: 'departements' },
       role: 'gestionnaire_structure',
       scopes: [
         { code: '10', type: 'structure' },

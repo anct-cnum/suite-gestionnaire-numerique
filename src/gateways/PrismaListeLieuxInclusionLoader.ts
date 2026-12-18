@@ -58,13 +58,18 @@ export class PrismaListeLieuxInclusionLoader implements RecupererLieuxInclusionP
 
   // Un lieu peut être mutualisé entre plusieurs structures : ne compter que les accompagnements
   // de la structure du gestionnaire (ou de celles de son réseau), pas ceux des autres structures présentes au même lieu.
+  // Un territoire (départements, co-portés compris) compte tous les accompagnements de ses lieux.
   private buildFiltreEmployeuseActivites(filtres: FiltresListeLieux): Prisma.Sql {
-    if (filtres.scopeFiltre.type === 'reseau') {
-      return Prisma.sql`AND act.structure_employeuse_main_id IN (${structuresDuReseau(filtres.scopeFiltre.id)})`
+    switch (filtres.scopeFiltre.type) {
+      case 'departemental':
+      case 'national':
+      case 'structure_et_departements':
+        return Prisma.empty
+      case 'reseau':
+        return Prisma.sql`AND act.structure_employeuse_main_id IN (${structuresDuReseau(filtres.scopeFiltre.id)})`
+      case 'structure':
+        return Prisma.sql`AND act.structure_employeuse_main_id = ${filtres.scopeFiltre.id}`
     }
-    return filtres.scopeFiltre.type === 'structure'
-      ? Prisma.sql`AND act.structure_employeuse_main_id = ${filtres.scopeFiltre.id}`
-      : Prisma.empty
   }
 
   // Étape 1 — Périmètre d'accès : délégué au module partagé avec le tableau de bord (#1488).

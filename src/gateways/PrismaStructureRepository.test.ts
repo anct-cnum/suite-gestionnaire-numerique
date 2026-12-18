@@ -42,6 +42,20 @@ describe('prisma structure repository', () => {
     })
   })
 
+  describe('retrouver une structure par son SIRET', () => {
+    it('retient toujours la structure de plus petit identifiant quand plusieurs portent le même SIRET', async () => {
+      // GIVEN
+      await creerUneStructure({ denomination_antenne: 'Antenne A', id: 979, siret: '24463300000011' })
+      await creerUneStructure({ denomination_antenne: 'Antenne B', id: 978, siret: '24463300000011' })
+
+      // WHEN
+      const structure = await new PrismaStructureRepository().getBySiret('24463300000011')
+
+      // THEN
+      expect(structure?.state.uid.value).toBe(978)
+    })
+  })
+
   describe('modifier le nom d’affichage', () => {
     it('remplace la denomination_antenne par le nom saisi', async () => {
       // GIVEN

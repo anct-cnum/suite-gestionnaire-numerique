@@ -26,7 +26,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'Accès refusé' }, { status: 403 })
     }
 
+    // Seuls les statuts que l'écran des membres propose ; sans statut : candidats et confirmés.
     const statut = request.nextUrl.searchParams.get('statut')
+    if (statut !== null && statut !== '' && !statutsExportables.includes(statut)) {
+      return NextResponse.json({ error: 'Statut invalide' }, { status: 400 })
+    }
     const role = request.nextUrl.searchParams.get('role')
     const typologie = request.nextUrl.searchParams.get('typologie')
 
@@ -37,8 +41,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
           orderBy: {
             id: 'asc',
           },
-          // Sans statut demandé : candidats et confirmés, jamais les membres supprimés
-          where: statut === null || statut === '' ? { statut: { in: ['candidat', 'confirme'] } } : { statut },
+          where: statut === null || statut === '' ? { statut: { in: [...statutsExportables] } } : { statut },
         },
         relationDepartement: {
           select: {
@@ -80,6 +83,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Erreur interne du serveur' }, { status: 500 })
   }
 }
+
+const statutsExportables: ReadonlyArray<string> = ['candidat', 'confirme']
 
 type MembreAExporter = Membre &
   Readonly<{

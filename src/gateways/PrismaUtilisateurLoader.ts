@@ -201,25 +201,25 @@ export class PrismaUtilisateurLoader implements MesUtilisateursLoader {
     if (utilisateurCourant.role.nom === 'Gestionnaire structure') {
       where.role = 'gestionnaire_structure' as RoleUtilisateur
       where.structureId = utilisateurCourant.structureId
-      return where
+      return seulementSiRattache(where, utilisateurCourant.structureId, utilisateurCourant.uid)
     }
 
     if (utilisateurCourant.role.nom === 'Gestionnaire département') {
       where.departementCode = utilisateurCourant.departementCode
       where.role = 'gestionnaire_departement' as RoleUtilisateur
-      return where
+      return seulementSiRattache(where, utilisateurCourant.departementCode, utilisateurCourant.uid)
     }
 
     if (utilisateurCourant.role.nom === 'Gestionnaire groupement') {
       where.groupementId = utilisateurCourant.groupementId
       where.role = 'gestionnaire_groupement' as RoleUtilisateur
-      return where
+      return seulementSiRattache(where, utilisateurCourant.groupementId, utilisateurCourant.uid)
     }
 
     if (utilisateurCourant.role.nom === 'Gestionnaire région') {
       where.regionCode = utilisateurCourant.regionCode
       where.role = 'gestionnaire_region' as RoleUtilisateur
-      return where
+      return seulementSiRattache(where, utilisateurCourant.regionCode, utilisateurCourant.uid)
     }
 
     // Admin ou autre rôle : filtres avancés
@@ -426,4 +426,14 @@ function transform(utilisateurRecord: UtilisateurAvecMembresRecord): UnUtilisate
     telephone: utilisateurRecord.telephone,
     uid: utilisateurRecord.id,
   }
+}
+
+// Sans rattachement (structure, département, groupement ou région), le périmètre est vide : le gestionnaire
+// ne voit que lui-même, pas les autres gestionnaires de son rôle eux aussi sans rattachement.
+function seulementSiRattache(
+  where: Prisma.UtilisateurRecordWhereInput,
+  rattachement: null | number | string,
+  uid: number
+): Prisma.UtilisateurRecordWhereInput {
+  return rattachement === null ? { ...where, AND: [{ id: uid }] } : where
 }

@@ -42,23 +42,35 @@ export class PrismaTagsCoopLoader {
 // Périmètre seul (scope de l'utilisateur), sans les autres filtres : la liste ne dépend pas de la période, du lieu…
 // Mêmes conditions que PrismaStatistiquesCoopLoader (localisation de l'activité, structure employeuse).
 function jointurePerimetre(scopeFiltre: ScopeFiltre): Prisma.Sql {
-  return scopeFiltre.type === 'departemental'
+  return scopeFiltre.type === 'departemental' || scopeFiltre.type === 'structure_et_departements'
     ? Prisma.sql`LEFT JOIN coop.lieu_inclusion str ON str.id = act.structure_id`
     : Prisma.empty
 }
 
 function conditionPerimetre(scopeFiltre: ScopeFiltre): Prisma.Sql {
-  if (scopeFiltre.type === 'departemental') {
-    const motifs = scopeFiltre.codes.map((departement) => `${departement}%`)
-    return Prisma.sql`COALESCE(str.code_insee, act.lieu_code_insee) LIKE ANY (ARRAY[${Prisma.join(motifs)}]::text[])`
+  switch (scopeFiltre.type) {
+    case 'departemental':
+      return activiteDansLesDepartements(scopeFiltre.codes)
+    case 'national':
+      return Prisma.sql`TRUE`
+    case 'reseau':
+      return Prisma.sql`act.structure_employeuse_main_id IN (${structuresDuReseau(scopeFiltre.id)})`
+    case 'structure':
+      return Prisma.sql`act.structure_employeuse_main_id = ${scopeFiltre.id}`
+    case 'structure_et_departements':
+      return Prisma.sql`(
+        ${activiteDansLesDepartements(scopeFiltre.codesCoportes)}
+        OR act.structure_employeuse_main_id = ${scopeFiltre.id}
+      )`
   }
-  if (scopeFiltre.type === 'structure') {
-    return Prisma.sql`act.structure_employeuse_main_id = ${scopeFiltre.id}`
+}
+
+function activiteDansLesDepartements(codes: ReadonlyArray<string>): Prisma.Sql {
+  if (codes.length === 0) {
+    return Prisma.sql`FALSE`
   }
-  if (scopeFiltre.type === 'reseau') {
-    return Prisma.sql`act.structure_employeuse_main_id IN (${structuresDuReseau(scopeFiltre.id)})`
-  }
-  return Prisma.sql`TRUE`
+  const motifs = codes.map((departement) => `${departement}%`)
+  return Prisma.sql`COALESCE(str.code_insee, act.lieu_code_insee) LIKE ANY (ARRAY[${Prisma.join(motifs)}]::text[])`
 }
 
 type TagCoopOption = Readonly<{
