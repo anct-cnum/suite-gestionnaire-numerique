@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 
-import { buildLieuxDansScopeCte, conditionLieuDeLaStructure } from './lieuxDansScope'
+import { buildLieuxDansScopeCte, conditionLieuDeLaStructure, FiltreLieuxDansScope } from './lieuxDansScope'
 import prisma from '../../../prisma/prismaClient'
 import { PrismaLieuxDeLaStructureLoader } from '../PrismaLieuxDeLaStructureLoader'
 import { creerUnePersonne, creerUneStructure, creerUnGroupement } from '../testHelper'
@@ -212,6 +212,32 @@ describe('lieux d’inclusion de ma structure (#2092)', () => {
 
       // THEN
       expect(lieux.map(({ id }) => id)).toStrictEqual([LIEU, LIEU_DU_05])
+    })
+  })
+
+  describe('périmètre des écrans lieux selon le rôle (MIN-ADR-008)', () => {
+    afterEach(nettoyer)
+
+    it.each<Readonly<{ attendus: ReadonlyArray<number>; filtre: FiltreLieuxDansScope; intention: string }>>([
+      { attendus: [LIEU_DU_05], filtre: { codes: ['05'], type: 'departemental' }, intention: 'départemental' },
+      { attendus: [LIEU, LIEU_DU_05, LIEU_DU_26], filtre: { type: 'national' }, intention: 'national' },
+      { attendus: [LIEU], filtre: { id: MA_STRUCTURE, type: 'structure' }, intention: 'structure' },
+      { attendus: [LIEU, LIEU_DU_26], filtre: { codesInsee: ['26362'], type: 'communes' }, intention: 'communes' },
+    ])('$intention', async ({ attendus, filtre }) => {
+      // GIVEN
+      await creerLeLieuEtLesStructures('26362')
+      await affecterUnSalarie(MA_STRUCTURE)
+      await creerUnLieuAutreStructure(LIEU_DU_05, '05061')
+      await creerUnLieuAutreStructure(LIEU_DU_26, '26362')
+
+      // WHEN
+      const lieux = await prisma.$queryRaw<ReadonlyArray<Readonly<{ id: number }>>>`
+        WITH ${buildLieuxDansScopeCte(filtre, 'actif')}
+        SELECT id FROM lieux_dans_scope WHERE id IN (${LIEU}, ${LIEU_DU_05}, ${LIEU_DU_26}) ORDER BY id
+      `
+
+      // THEN
+      expect(lieux.map(({ id }) => id)).toStrictEqual(attendus)
     })
   })
 })

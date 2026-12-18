@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { PrismaStructureLoader } from './PrismaStructureLoader'
-import { creerUnDepartement, creerUneGouvernance, creerUneRegion, creerUneStructure, creerUnMembre } from './testHelper'
+import {
+  creerUnContact,
+  creerUnDepartement,
+  creerUneGouvernance,
+  creerUneRegion,
+  creerUneStructure,
+  creerUnMembre,
+} from './testHelper'
 import prisma from '../../prisma/prismaClient'
 import { epochTime } from '../shared/testHelper'
 
@@ -412,6 +419,57 @@ describe('structures loader', () => {
 
       // THEN
       expect(structureReadModel).toStrictEqual([])
+    })
+  })
+
+  describe('contacts existants d’une structure retrouvée par son SIRET', () => {
+    it('donne la structure et ses contacts', async () => {
+      // GIVEN
+      await creerUneStructure({ id: 244631, siret: '24463100000011' })
+      await creerUneStructure({ id: 244632, siret: '24463200000011' })
+      const premierContact = await creerUnContact({ email: 'lea.durand@example.com', nom: 'Durand', prenom: 'Léa' })
+      const secondContact = await creerUnContact({ email: 'paul.martin@example.com', nom: 'Martin', prenom: 'Paul' })
+      const contactDUneAutreStructure = await creerUnContact()
+      await prisma.contact_structure_administrative.createMany({
+        data: [
+          { contact_id: secondContact, structure_administrative_id: 244631 },
+          { contact_id: premierContact, structure_administrative_id: 244631 },
+          { contact_id: contactDUneAutreStructure, structure_administrative_id: 244632 },
+        ],
+      })
+
+      // WHEN
+      const contactsExistants = await new PrismaStructureLoader().contactsExistantsParSiret('24463100000011')
+
+      // THEN
+      expect(contactsExistants).toStrictEqual({
+        contacts: [
+          { email: 'lea.durand@example.com', fonction: 'Directeur', id: premierContact, nom: 'Durand', prenom: 'Léa' },
+          { email: 'paul.martin@example.com', fonction: 'Directeur', id: secondContact, nom: 'Martin', prenom: 'Paul' },
+        ],
+        structureId: 244631,
+      })
+    })
+
+    it('retient toujours la structure de plus petit identifiant quand plusieurs portent le même SIRET', async () => {
+      // GIVEN
+      await creerUneStructure({ denomination_antenne: 'Autre structure', id: 244632, siret: '24463200000011' })
+      await creerUneStructure({ denomination_antenne: 'Antenne A', id: 244634, siret: '24463300000011' })
+      await creerUneStructure({ denomination_antenne: 'Antenne B', id: 244633, siret: '24463300000011' })
+
+      // WHEN
+      const contactsExistants = await new PrismaStructureLoader().contactsExistantsParSiret('24463300000011')
+
+      // THEN
+      expect(contactsExistants?.structureId).toBe(244633)
+    })
+
+    it('ne donne rien quand aucune structure ne porte ce SIRET', async () => {
+      // WHEN
+      const contactsExistants = await new PrismaStructureLoader().contactsExistantsParSiret('99999999999999')
+
+      // THEN
+      expect(contactsExistants).toBeNull()
     })
   })
 })

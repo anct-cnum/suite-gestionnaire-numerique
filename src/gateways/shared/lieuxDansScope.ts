@@ -2,11 +2,11 @@ import { structuresDuReseau } from './structuresDuReseau'
 import { Prisma } from '../../../prisma/generated/client'
 import departements from '../../../ressources/departements.json'
 import { FiltreGeographiqueLieux, StatutLieux } from '@/use-cases/queries/RecupererLieuxInclusion'
-import { ScopeLieux } from '@/use-cases/queries/ResoudreContexte'
+import { ScopeFiltre } from '@/use-cases/queries/ResoudreContexte'
 
-// Filtre élargi côté loader : ScopeLieux encode les droits (Contexte.scopeLieux()),
+// Filtre élargi côté loader : ScopeFiltre encode les droits (Contexte.scopeFiltre()),
 // la maille communes (EPCI du tableau de bord) est une vue territoriale sans équivalent en droits.
-export type FiltreLieuxDansScope = Readonly<{ codesInsee: ReadonlyArray<string>; type: 'communes' }> | ScopeLieux
+export type FiltreLieuxDansScope = Readonly<{ codesInsee: ReadonlyArray<string>; type: 'communes' }> | ScopeFiltre
 
 // Périmètre d'accès : "quels lieux ai-je le droit de voir ?"
 // Source unique pour la liste des lieux et les compteurs du tableau de bord (#1488) afin
@@ -52,65 +52,55 @@ export function buildLieuxDansScopeCte(
     )`
   }
 
-  if (scopeFiltre.type === 'communes') {
-    const codesInsee = [...scopeFiltre.codesInsee]
-    return Prisma.sql`lieux_dans_scope AS (
-      SELECT l.id
-      FROM main.lieu_inclusion l
-      LEFT JOIN main.adresse a ON a.id = l.adresse_id
-      WHERE a.code_insee = ANY(${codesInsee})
-        ${filtreStatut}
-    )`
+  switch (scopeFiltre.type) {
+    case 'communes':
+      return Prisma.sql`lieux_dans_scope AS (
+        SELECT l.id
+        FROM main.lieu_inclusion l
+        LEFT JOIN main.adresse a ON a.id = l.adresse_id
+        WHERE a.code_insee = ANY(${[...scopeFiltre.codesInsee]})
+          ${filtreStatut}
+      )`
+    case 'departemental':
+      return Prisma.sql`lieux_dans_scope AS (
+        SELECT l.id
+        FROM main.lieu_inclusion l
+        LEFT JOIN main.adresse a ON a.id = l.adresse_id
+        WHERE a.departement = ANY(${[...scopeFiltre.codes]})
+          ${filtreStatut}
+      )`
+    case 'national':
+      return Prisma.sql`lieux_dans_scope AS (
+        SELECT l.id FROM main.lieu_inclusion l
+        WHERE true
+          ${filtreStatut}
+      )`
+    case 'reseau':
+      return Prisma.sql`lieux_dans_scope AS (
+        SELECT l.id
+        FROM main.lieu_inclusion l
+        WHERE ${conditionLieuDesStructures(structuresDuReseau(scopeFiltre.id))}
+          ${filtreStatut}
+      )`
+    case 'structure':
+      // scopeFiltre.id refere a une structure_administrative.id : seul le statut
+      // du lieu distingue actifs et archives.
+      return Prisma.sql`lieux_dans_scope AS (
+        SELECT l.id
+        FROM main.lieu_inclusion l
+        WHERE ${conditionLieuDeLaStructure(scopeFiltre.id)}
+          ${filtreStatut}
+      )`
+    case 'structure_et_departements':
+      // Co-porteur (#2092) : les lieux des départements co-portés ∪ les lieux de sa structure.
+      return Prisma.sql`lieux_dans_scope AS (
+        SELECT l.id
+        FROM main.lieu_inclusion l
+        LEFT JOIN main.adresse a ON a.id = l.adresse_id
+        WHERE (a.departement = ANY(${[...scopeFiltre.codesCoportes]}) OR ${conditionLieuDeLaStructure(scopeFiltre.id)})
+          ${filtreStatut}
+      )`
   }
-
-  if (scopeFiltre.type === 'departemental') {
-    const codesDepartements = [...scopeFiltre.codes]
-    return Prisma.sql`lieux_dans_scope AS (
-      SELECT l.id
-      FROM main.lieu_inclusion l
-      LEFT JOIN main.adresse a ON a.id = l.adresse_id
-      WHERE a.departement = ANY(${codesDepartements})
-        ${filtreStatut}
-    )`
-  }
-
-  if (scopeFiltre.type === 'structure_et_departements') {
-    // Co-porteur (#2092) : les lieux des départements co-portés ∪ les lieux de sa structure.
-    return Prisma.sql`lieux_dans_scope AS (
-      SELECT l.id
-      FROM main.lieu_inclusion l
-      LEFT JOIN main.adresse a ON a.id = l.adresse_id
-      WHERE (a.departement = ANY(${[...scopeFiltre.codesCoportes]}) OR ${conditionLieuDeLaStructure(scopeFiltre.id)})
-        ${filtreStatut}
-    )`
-  }
-
-  if (scopeFiltre.type === 'structure') {
-    // scopeFiltre.id refere a une structure_administrative.id : seul le statut
-    // du lieu distingue actifs et archives.
-    return Prisma.sql`lieux_dans_scope AS (
-      SELECT l.id
-      FROM main.lieu_inclusion l
-      WHERE ${conditionLieuDeLaStructure(scopeFiltre.id)}
-        ${filtreStatut}
-    )`
-  }
-
-  if (scopeFiltre.type === 'reseau') {
-    return Prisma.sql`lieux_dans_scope AS (
-      SELECT l.id
-      FROM main.lieu_inclusion l
-      WHERE ${conditionLieuDesStructures(structuresDuReseau(scopeFiltre.id))}
-        ${filtreStatut}
-    )`
-  }
-
-  // Scope national : aucune restriction d'accès
-  return Prisma.sql`lieux_dans_scope AS (
-    SELECT l.id FROM main.lieu_inclusion l
-    WHERE true
-      ${filtreStatut}
-  )`
 }
 
 // Lieu d'une structure administrative (alias `l` = main.lieu_inclusion). Depuis le retrait

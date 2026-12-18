@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { PrismaTagsCoopLoader } from './PrismaTagsCoopLoader'
+import { creerUneStructure, creerUnGroupement } from './testHelper'
 import prisma from '../../prisma/prismaClient'
 
 describe('tags coop loader', () => {
@@ -70,6 +71,22 @@ describe('tags coop loader', () => {
       scopeFiltre: { id: STRUCTURE_EMPLOYEUSE, type: 'structure' as const },
     },
     {
+      attendu: [TAG_PASS_NUMERIQUE, TAG_ZONE_RURALE],
+      intention:
+        'gestionnaire structure co-porteuse : les tags des activités du département co-porté et de sa structure, pas ceux d’un autre département',
+      scopeFiltre: {
+        codesCoportes: ['01'],
+        id: AUTRE_STRUCTURE_EMPLOYEUSE,
+        type: 'structure_et_departements' as const,
+      },
+    },
+    {
+      attendu: [TAG_ALLER_VERS, TAG_QUARTIER_PRIORITAIRE, TAG_ZONE_RURALE],
+      intention:
+        'gestionnaire structure co-porteuse sans département co-porté : les tags des activités de sa structure',
+      scopeFiltre: { codesCoportes: [], id: STRUCTURE_EMPLOYEUSE, type: 'structure_et_departements' as const },
+    },
+    {
       attendu: [TAG_ALLER_VERS, TAG_PASS_NUMERIQUE, TAG_QUARTIER_PRIORITAIRE, TAG_ZONE_RURALE],
       intention: 'vue nationale : les tags utilisés sur toutes les activités',
       scopeFiltre: { type: 'national' as const },
@@ -87,6 +104,22 @@ describe('tags coop loader', () => {
       expect(tags).toStrictEqual(attendu)
     }
   )
+
+  it('grand réseau : les tags utilisés sur les activités de ses structures', async () => {
+    // GIVEN
+    await creerUneStructure({ id: STRUCTURE_EMPLOYEUSE })
+    await creerUnGroupement({ id: 4921, nom: 'Réseau', type: 'grand_reseau' })
+    await prisma.groupementStructureRecord.create({
+      data: { groupementId: 4921, origine: 'import', structureAdministrativeId: STRUCTURE_EMPLOYEUSE },
+    })
+    const loader = new PrismaTagsCoopLoader()
+
+    // WHEN
+    const tags = await loader.recupererVisibles({ id: 4921, type: 'reseau' })
+
+    // THEN
+    expect(tags).toStrictEqual([TAG_ALLER_VERS, TAG_QUARTIER_PRIORITAIRE, TAG_ZONE_RURALE])
+  })
 
   it('gestionnaire départemental sans département : aucun tag (pas de bascule en vue nationale)', async () => {
     // GIVEN

@@ -911,6 +911,46 @@ describe('prisma utilisateur query', () => {
       expect(mesUtilisateursReadModel.utilisateursCourants[1].structureId).toBe(structureId)
     })
 
+    it.each([
+      { nom: 'Gestionnaire structure', type: 'gestionnaire_structure' },
+      { nom: 'Gestionnaire département', type: 'gestionnaire_departement' },
+      { nom: 'Gestionnaire région', type: 'gestionnaire_region' },
+      { nom: 'Gestionnaire groupement', type: 'gestionnaire_groupement' },
+    ] as const)(
+      'étant $nom sans rattachement, quand je cherche mes utilisateurs, alors je ne trouve que moi',
+      async ({ nom, type }) => {
+        // GIVEN
+        await creerUnUtilisateur({ id: 1, nom: 'Tartempion', role: type, ssoId })
+        await creerUnUtilisateur({
+          id: 2,
+          nom: 'Dupont',
+          role: type,
+          ssoEmail: 'jean.dupont@example.com',
+          ssoId: '123456',
+        })
+        const utilisateurSansRattachement = utilisateurReadModelFactory({
+          role: { ...utilisateurAuthentifie.role, nom, type },
+          uid: 1,
+        })
+
+        // WHEN
+        const mesUtilisateursReadModel = await utilisateurLoader.mesUtilisateursEtLeTotal(
+          utilisateurSansRattachement,
+          pageCourante,
+          utilisateursParPage,
+          isActive,
+          roles,
+          codeDepartement,
+          codeRegion,
+          '0'
+        )
+
+        // THEN
+        expect(mesUtilisateursReadModel.total).toBe(1)
+        expect(mesUtilisateursReadModel.utilisateursCourants.map((utilisateur) => utilisateur.uid)).toStrictEqual([1])
+      }
+    )
+
     const ssoId = '7396c91e-b9f2-4f9d-8547-5e7b3302725b'
     const pageCourante = 0
     const utilisateursParPage = 10

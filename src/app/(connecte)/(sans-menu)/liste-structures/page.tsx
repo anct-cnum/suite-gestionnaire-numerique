@@ -85,13 +85,23 @@ function reseauGere(contexte: Contexte, scopeFiltre: ScopeFiltre): Readonly<{ gr
 }
 
 function libelleTerritoireRestreint(scopeFiltre: ScopeFiltre): string {
-  if (scopeFiltre.type !== 'departemental') {
-    return ''
-  }
-  return scopeFiltre.codes
+  return codesDuTerritoireRestreint(scopeFiltre)
     .map((code) => {
       const departement = departements.find((dept) => dept.code === code)
       return departement ? `${departement.nom} (${departement.code})` : code
     })
     .join(', ')
+}
+
+function codesDuTerritoireRestreint(scopeFiltre: ScopeFiltre): ReadonlyArray<string> {
+  switch (scopeFiltre.type) {
+    case 'departemental':
+      return scopeFiltre.codes
+    case 'national':
+    case 'reseau':
+    case 'structure':
+      return []
+    case 'structure_et_departements':
+      return scopeFiltre.codesCoportes
+  }
 }

@@ -1,7 +1,7 @@
 import { getSessionUtilisateurId } from '@/gateways/NextAuthAuthentificationGateway'
 import { PrismaMembreLoader } from '@/gateways/PrismaMembreLoader'
 import { PrismaUtilisateurLoader } from '@/gateways/PrismaUtilisateurLoader'
-import { resoudreContexte } from '@/use-cases/queries/ResoudreContexte'
+import { Contexte, resoudreContexte } from '@/use-cases/queries/ResoudreContexte'
 
 export const MESSAGE_DROITS_STRUCTURE_INSUFFISANTS = "Vous n'avez pas les droits pour modifier cette structure"
 export const MESSAGE_CONTACT_HORS_STRUCTURE = "Ce contact n'appartient pas à cette structure"
@@ -15,14 +15,25 @@ export async function verifierDroitsStructure(structureId: number): Promise<Veri
   const membreLoader = new PrismaMembreLoader()
   const contexte = await resoudreContexte(utilisateur, membreLoader)
 
-  const appartenances = await membreLoader.getToutesAppartenancesParStructureId(structureId)
-  const codesDepartements = appartenances.map((appartenance) => appartenance.codeDepartement)
-
-  if (!contexte.peutGererStructure(structureId, codesDepartements)) {
+  if (!(await peutGererLaStructure(contexte, membreLoader, structureId))) {
     return { message: MESSAGE_DROITS_STRUCTURE_INSUFFISANTS, statut: 'refus' }
   }
 
   return { statut: 'ok' }
+}
+
+// Droit de gestion sur une structure, calculé comme sur sa fiche : d'après les gouvernances dont elle est
+// membre confirmé.
+export async function peutGererLaStructure(
+  contexte: Contexte,
+  membreLoader: PrismaMembreLoader,
+  structureId: number
+): Promise<boolean> {
+  const appartenances = await membreLoader.getToutesAppartenancesParStructureId(structureId)
+  return contexte.peutGererStructure(
+    structureId,
+    appartenances.map((appartenance) => appartenance.codeDepartement)
+  )
 }
 
 type VerificationDroitsStructure = Readonly<{ message: string; statut: 'refus' }> | Readonly<{ statut: 'ok' }>

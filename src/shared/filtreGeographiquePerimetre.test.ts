@@ -11,6 +11,8 @@ import { ScopeFiltre } from '@/use-cases/queries/ResoudreContexte'
 
 const scopeHub: ScopeFiltre = { codes: ['01', '69'], type: 'departemental' }
 const scopeReseau: ScopeFiltre = { id: 21, type: 'reseau' }
+// Filtre géographique non ouvert aux structures co-porteuses (#2457).
+const scopeCoporteuse: ScopeFiltre = { codesCoportes: ['01', '69'], id: 7, type: 'structure_et_departements' }
 
 describe('filtre géographique dans son périmètre (#2372 RG8)', () => {
   it.each<Readonly<{ attendu: boolean; role: TypologieRole; scope: ScopeFiltre }>>([
@@ -20,6 +22,7 @@ describe('filtre géographique dans son périmètre (#2372 RG8)', () => {
     { attendu: false, role: 'Gestionnaire région', scope: scopeReseau },
     { attendu: false, role: 'Gestionnaire département', scope: scopeHub },
     { attendu: false, role: 'Gestionnaire structure', scope: { id: 7, type: 'structure' } },
+    { attendu: false, role: 'Gestionnaire structure', scope: scopeCoporteuse },
   ])('$role en scope $scope.type : $attendu', ({ attendu, role, scope }) => {
     expect(peutFiltrerDansSonPerimetre(role, scope)).toBe(attendu)
   })
@@ -118,5 +121,21 @@ describe('filtre géographique dans son périmètre (#2372 RG8)', () => {
         )
       ).toStrictEqual({ codeDepartement: undefined, codeEpci: undefined, codeRegion: undefined })
     })
+  })
+
+  it('une structure co-porteuse ne filtre aucune liste par territoire, même sur un département qu’elle co-porte', () => {
+    // GIVEN
+    const params = { codeDepartement: '69', codeEpci: '246900575' }
+
+    // WHEN
+    const filtres = [
+      buildFiltresListeStructures(params, scopeCoporteuse, 'Gestionnaire structure').geographique,
+      buildFiltresLieuxInclusion(params, scopeCoporteuse, 'Gestionnaire structure', epochTime).geographique,
+      buildFiltresListeAidants(params, scopeCoporteuse, 'Gestionnaire structure').geographique,
+      filtreGeographiquePostesEffectif(params, scopeCoporteuse, 'Gestionnaire structure').codeDepartement,
+    ]
+
+    // THEN
+    expect(filtres).toStrictEqual([undefined, undefined, undefined, undefined])
   })
 })

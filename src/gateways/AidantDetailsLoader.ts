@@ -8,6 +8,22 @@ import {
 } from '@/use-cases/queries/RecupererAidantDetails'
 
 export default class PrismaAidantDetailsLoader implements AidantDetailsLoader {
+  // Employeur de l'aidant tel que sa fiche le présente (structure employeuse et département de son adresse) :
+  // il détermine qui peut modifier l'aidant. Un aidant inconnu n'a pas d'employeur.
+  async employeur(aidantId: number): Promise<EmployeurAidant> {
+    const employeurs = await prisma.$queryRaw<ReadonlyArray<EmployeurAidant>>`
+      SELECT
+        pe.structure_employeuse_id AS "structureEmployeuseId",
+        d.code AS "codeDepartementEmployeur"
+      FROM min.personne_enrichie pe
+      LEFT JOIN main.structure_administrative sa ON sa.id = pe.structure_employeuse_id
+      LEFT JOIN main.adresse a ON a.id = sa.adresse_id
+      LEFT JOIN admin.departement d ON d.code = a.departement
+      WHERE pe.id = ${aidantId}
+    `
+    return employeurs[0] ?? { codeDepartementEmployeur: null, structureEmployeuseId: null }
+  }
+
   async findById(id: string): Promise<AidantDetailsErrorReadModel | AidantDetailsReadModel> {
     const personneId = parseInt(id, 10)
 
@@ -241,6 +257,11 @@ export default class PrismaAidantDetailsLoader implements AidantDetailsLoader {
     }
   }
 }
+
+type EmployeurAidant = Readonly<{
+  codeDepartementEmployeur: null | string
+  structureEmployeuseId: null | number
+}>
 
 type LieuActiviteResult = Readonly<{
   code_postal: null | string

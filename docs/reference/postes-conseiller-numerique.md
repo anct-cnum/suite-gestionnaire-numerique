@@ -272,11 +272,30 @@ Cette colonne est un **indicateur complémentaire**, pas une vérification de co
 
 ## Filtrage par territoire
 
-- **Administrateur (France)** : Voit tous les postes, colonne département affichée
-- **Gestionnaire département** : Ne voit que les postes dont la structure est dans son département, colonne département masquée
-- **Gestionnaire région** : Ne voit que les postes dont la structure est dans sa région
+La liste des postes est restreinte au périmètre de l'utilisateur, qui dépend de son rôle. Le département d'un poste est celui de l'adresse de sa structure.
 
-Le filtre s'applique via `main.adresse.departement` (jointure structure → adresse).
+| Rôle                                          | Postes visibles                                                                                                                                                                                        |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Administrateur dispositif (France)            | Tous les postes                                                                                                                                                                                        |
+| Gestionnaire région                           | Les postes dont la structure est dans un département de sa région                                                                                                                                      |
+| Gestionnaire département                      | Les postes dont la structure est dans son département                                                                                                                                                  |
+| Gestionnaire structure, autre cas             | Les postes de sa structure, qu'elle soit simple membre d'une gouvernance ou hors gouvernance                                                                                                           |
+| Gestionnaire structure, structure co-porteuse | Les postes de sa structure et ceux des départements dont elle co-porte la gouvernance                                                                                                                  |
+| Gestionnaire de groupement : hub              | Les postes dont la structure est dans un département du territoire du hub                                                                                                                              |
+| Gestionnaire de groupement : grand réseau     | Les postes des structures du réseau ([DS-ADR-005](https://gitlab.com/incubateur-territoires/startups/data-space-societe-numerique/scripts/-/blob/main/docs/adr/005-groupement-objet-de-l-entrepot.md)) |
+
+Règles communes :
+
+- **Simple membre** : être simple membre de la gouvernance d'un département n'ajoute aucun poste de ce département au périmètre. Seul le co-portage l'étend au département entier (même règle que pour les lieux, #2092). Cette règle et la ligne « structure co-porteuse » du tableau appliquent la décision 2 de [MIN-ADR-009](../adr/009-fiche-lisible-si-dans-ma-liste.md), livrée avec le lot 1 de #2446.
+- **Périmètre vide** : un périmètre vide ne donne jamais la vue nationale. Un utilisateur dont le périmètre ne contient aucun département n'accède pas à la liste, son export est refusé et il ne peut lire aucune fiche poste. Un gestionnaire de groupement sans territoire ni structure ne voit aucun poste.
+- **Filtres géographiques** : les filtres région, département et EPCI s'appliquent à l'intérieur du périmètre, jamais au-delà. Hors administrateur, seuls les gestionnaires région et les gestionnaires de groupement disposent du filtre géographique (ouverture aux structures co-porteuses de plusieurs départements : en discussion, #2457).
+
+### Fiche poste et export
+
+Lire un poste, c'est le trouver dans sa liste ([MIN-ADR-009](../adr/009-fiche-lisible-si-dans-ma-liste.md)) :
+
+- la fiche d'un poste n'est lisible que si ce poste figure dans la liste des postes de l'utilisateur, pour son rôle ; sinon la page « accès non autorisé » s'affiche ;
+- l'export CSV reprend exactement la liste : même périmètre, mêmes filtres.
 
 ---
 

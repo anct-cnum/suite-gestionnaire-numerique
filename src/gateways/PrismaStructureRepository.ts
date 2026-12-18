@@ -64,7 +64,9 @@ export class PrismaStructureRepository
 
   async getBySiret(siret: string, tx?: Prisma.TransactionClient): Promise<null | Structure> {
     const client = tx ?? prisma
+    // Un siège et ses antennes partagent le même SIRET : l'ordre garantit la même structure à chaque appel.
     const structure = await client.main_structure_administrative.findFirst({
+      orderBy: { id: 'asc' },
       where: {
         siret,
       },

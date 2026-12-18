@@ -89,14 +89,9 @@ export class PrismaPostesConseillerNumeriqueLoader implements PostesConseillerNu
   private addTerritoireFilter(filtres: FiltresPostesConseillerNumerique, conditions: Array<Prisma.Sql>): void {
     // Défense en profondeur : le scope (structure, réseau ou départements) s'applique toujours, les filtres
     // géographiques explicites s'y intersectent (décision PO #1279, #2372 RG8)
-    if (filtres.scopeFiltre.type === 'structure') {
-      conditions.push(Prisma.sql`v.structure_id = ${filtres.scopeFiltre.id}`)
-    }
-    if (filtres.scopeFiltre.type === 'reseau') {
-      conditions.push(Prisma.sql`v.structure_id IN (${structuresDuReseau(filtres.scopeFiltre.id)})`)
-    }
-    if (filtres.scopeFiltre.type === 'departemental' && filtres.scopeFiltre.codes.length > 0) {
-      conditions.push(Prisma.sql`a.departement = ANY(${[...filtres.scopeFiltre.codes]})`)
+    const conditionScope = conditionPostesDansLeScope(filtres.scopeFiltre)
+    if (conditionScope !== null) {
+      conditions.push(conditionScope)
     }
     if (filtres.codeEpci !== undefined) {
       conditions.push(Prisma.sql`a.code_insee IN (
@@ -268,4 +263,21 @@ interface StatistiquesQueryResult {
   nombre_de_postes_occupes: bigint
   nombre_de_structures_conventionnees: bigint
   total_postes_pour_pagination: bigint
+}
+
+// Périmètre d'accès (alias v = poste, a = adresse de sa structure) ; null en scope national.
+// Un périmètre départemental vide ne ramène aucun poste.
+function conditionPostesDansLeScope(scopeFiltre: FiltresPostesConseillerNumerique['scopeFiltre']): null | Prisma.Sql {
+  switch (scopeFiltre.type) {
+    case 'departemental':
+      return Prisma.sql`a.departement = ANY(${[...scopeFiltre.codes]})`
+    case 'national':
+      return null
+    case 'reseau':
+      return Prisma.sql`v.structure_id IN (${structuresDuReseau(scopeFiltre.id)})`
+    case 'structure':
+      return Prisma.sql`v.structure_id = ${scopeFiltre.id}`
+    case 'structure_et_departements':
+      return Prisma.sql`(a.departement = ANY(${[...scopeFiltre.codesCoportes]}) OR v.structure_id = ${scopeFiltre.id})`
+  }
 }

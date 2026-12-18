@@ -215,21 +215,18 @@ function departementsParScope(
     .sort((depA, depB) => depA.code.localeCompare(depB.code, 'fr'))
     .map((dep) => ({ label: `${dep.nom} - ${dep.code}`, value: dep.code }))
 
-  if (scopeFiltre.type === 'national') {
-    return tous
+  switch (scopeFiltre.type) {
+    case 'departemental':
+      return tous.filter((dep) => scopeFiltre.codes.includes(dep.value))
+    case 'national':
+      return tous
+    case 'reseau':
+      return tous.filter((dep) => codesDepartementsDuReseau.includes(dep.value))
+    case 'structure':
+      return []
+    case 'structure_et_departements':
+      return tous.filter((dep) => scopeFiltre.codesCoportes.includes(dep.value))
   }
-
-  if (scopeFiltre.type === 'departemental') {
-    const codesSet = new Set(scopeFiltre.codes)
-    return tous.filter((dep) => codesSet.has(dep.value))
-  }
-
-  if (scopeFiltre.type === 'reseau') {
-    const codesSet = new Set(codesDepartementsDuReseau)
-    return tous.filter((dep) => codesSet.has(dep.value))
-  }
-
-  return []
 }
 
 type Props = Readonly<{

@@ -1,7 +1,8 @@
-import { notFound, redirect } from 'next/navigation'
+import { forbidden, notFound, redirect } from 'next/navigation'
 import { ReactElement, Suspense } from 'react'
 
 import SectionActivitesStructure from './SectionActivitesStructure'
+import { peutLireLaStructure } from '@/app/api/actions/shared/peutLireLaStructure'
 import SpinnerSimple from '@/components/shared/Spinner/SpinnerSimple'
 import Structure from '@/components/Structure/Structure'
 import FilAriane from '@/components/vitrine/FilAriane/FilAriane'
@@ -33,6 +34,10 @@ export default async function StructureController({ params, searchParams }: Prop
   const session = await getSession()
   if (!session) {
     redirect('/connexion')
+  }
+
+  if (!(await peutLireLaStructure(structureIdNumeric))) {
+    forbidden()
   }
 
   const utilisateur = await new PrismaUtilisateurLoader().findById(await getSessionUtilisateurId())

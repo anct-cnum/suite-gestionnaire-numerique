@@ -6,7 +6,7 @@ export function gouvernancesSelecteurPresenteur(contexte: Contexte): ReadonlyArr
   if (contexte.estNational()) {
     options.push({ label: 'National', value: 'France' })
   }
-  const codes = contexte.estNational() ? departements.map((dep) => dep.code) : contexte.codesDepartements()
+  const codes = contexte.estNational() ? departements.map((dep) => dep.code) : contexte.codesDepartementsDuPerimetre()
   return [
     ...options,
     ...departements

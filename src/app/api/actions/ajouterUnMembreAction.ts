@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
 import { avecJournalisationMin } from './shared/journalisation'
+import { peutLireLaStructure } from './shared/peutLireLaStructure'
 import prisma from '../../../../prisma/prismaClient'
 import { ApiBanGeocodingGateway } from '@/gateways/apiBan/ApiBanGeocodingGateway'
 import { getSessionUtilisateurId } from '@/gateways/NextAuthAuthentificationGateway'
@@ -37,7 +38,8 @@ export async function ajouterUnMembreAction(actionParams: ActionParams): ResultA
       new PrismaMembreRepository(),
       new PrismaStructureRepository(),
       new PrismaTransactionRepository(),
-      new ApiBanGeocodingGateway()
+      new ApiBanGeocodingGateway(),
+      { estLisible: peutLireLaStructure }
     ).handle({
       contact: actionParams.contact ? versChoixContactData(actionParams.contact) : undefined,
       contacts: validationResult.data.contacts,
@@ -49,9 +51,12 @@ export async function ajouterUnMembreAction(actionParams: ActionParams): ResultA
 
     revalidatePath(validationResult.data.path)
 
-    return [result]
+    return [result === 'contactsDeLaStructureNonModifiables' ? MESSAGE_CONTACTS_NON_MODIFIABLES : result]
   })
 }
+
+const MESSAGE_CONTACTS_NON_MODIFIABLES =
+  'Les contacts existants de cette structure ne peuvent être ni modifiés ni supprimés : vous pouvez seulement en ajouter.'
 
 function versChoixContactData(choix: ChoixContactAction): ChoixContactData {
   if (choix.type === 'existant') {

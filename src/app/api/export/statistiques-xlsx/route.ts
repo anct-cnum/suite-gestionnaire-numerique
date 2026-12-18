@@ -20,7 +20,7 @@ import { PrismaMembreLoader } from '@/gateways/PrismaMembreLoader'
 import { PrismaStructuresEmployeusesCoopLoader } from '@/gateways/PrismaStructuresEmployeusesCoopLoader'
 import { PrismaTagsCoopLoader } from '@/gateways/PrismaTagsCoopLoader'
 import { PrismaUtilisateurLoader } from '@/gateways/PrismaUtilisateurLoader'
-import { resoudreContexte, ScopeFiltre } from '@/use-cases/queries/ResoudreContexte'
+import { resoudreContexte } from '@/use-cases/queries/ResoudreContexte'
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
@@ -31,10 +31,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
     const utilisateur = await new PrismaUtilisateurLoader().findById(await getSessionUtilisateurId())
     const contexte = await resoudreContexte(utilisateur, new PrismaMembreLoader())
-    const scopeFiltre: ScopeFiltre =
-      contexte.role === 'gestionnaire_structure'
-        ? { id: contexte.idStructure(), type: 'structure' }
-        : contexte.scopeFiltre()
+    // Même périmètre que la page Statistiques : l'export contient ce que l'utilisateur peut lire.
+    const scopeFiltre = contexte.scopeFiltre()
 
     const searchParams = request.nextUrl.searchParams
     const params: StatistiquesSearchParams = {

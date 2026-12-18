@@ -2,10 +2,12 @@
 
 import { z } from 'zod'
 
+import { peutLireLaStructure } from './shared/peutLireLaStructure'
 import prisma from '../../../../prisma/prismaClient'
 import { ContactExistant, EntrepriseViewModel } from '@/components/shared/Membre/EntrepriseType'
 import { createApiEntrepriseLoader } from '@/gateways/factories/apiEntrepriseLoaderFactory'
-import { getSession } from '@/gateways/NextAuthAuthentificationGateway'
+import { getSessionUtilisateurId } from '@/gateways/NextAuthAuthentificationGateway'
+import { PrismaStructureLoader } from '@/gateways/PrismaStructureLoader'
 import { entreprisePresenter } from '@/presenters/entreprisePresenter'
 import {
   EntrepriseNonTrouvee,
@@ -16,11 +18,8 @@ import {
 export async function rechercherUneEntrepriseAction(
   actionParam: ActionParams
 ): Promise<EntrepriseViewModel | ReadonlyArray<string>> {
-  // Une server action est appelable directement : sans ce contrôle, les contacts seraient exposés sans connexion
-  const session = await getSession()
-  if (!session) {
-    return ['Vous devez être connecté pour rechercher une entreprise']
-  }
+  // Réservée à un utilisateur actif : une server action est appelable directement.
+  await getSessionUtilisateurId()
 
   const validationResult = validator.safeParse(actionParam)
 
@@ -51,27 +50,15 @@ export async function rechercherUneEntrepriseAction(
   }
 }
 
+// Les contacts existants d'une structure ne sont donnés que si l'utilisateur peut lire sa fiche (MIN-ADR-009).
 async function rechercherContactsExistants(siret: string): Promise<ReadonlyArray<ContactExistant>> {
-  const structure = await prisma.main_structure_administrative.findFirst({
-    where: { siret },
-  })
+  const structure = await new PrismaStructureLoader().contactsExistantsParSiret(siret)
 
-  if (!structure) {
+  if (structure === null || !(await peutLireLaStructure(structure.structureId))) {
     return []
   }
 
-  const contactStructures = await prisma.contact_structure_administrative.findMany({
-    include: { contact: true },
-    where: { structure_administrative_id: structure.id },
-  })
-
-  return contactStructures.map((cs) => ({
-    email: cs.contact.email,
-    fonction: cs.contact.fonction,
-    id: cs.contact.id,
-    nom: cs.contact.nom,
-    prenom: cs.contact.prenom,
-  }))
+  return structure.contacts
 }
 
 async function exectuterRechercheEntreprise(siretOuRidet: string): Promise<EntrepriseNonTrouvee | EntrepriseReadModel> {

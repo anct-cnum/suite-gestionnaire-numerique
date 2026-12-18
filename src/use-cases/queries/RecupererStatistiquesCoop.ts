@@ -4,6 +4,8 @@ export type StatistiquesFilters = Readonly<{
   communes?: ReadonlyArray<string> // Codes INSEE (5 caractères)
   conseillerNumerique?: boolean // true = dans le dispositif, false = hors dispositif
   departements?: ReadonlyArray<string> // Codes département (1-3 caractères)
+  // Périmètre d'une structure co-porteuse : activités localisées dans ces départements OU de cette structure employeuse
+  departementsOuStructureEmployeuse?: Readonly<{ departements: ReadonlyArray<string>; structureEmployeuse: number }>
   du?: string // Date au format YYYY-MM-DD
   lieux?: ReadonlyArray<string> // UUIDs
   mediateurs?: ReadonlyArray<string> // UUIDs

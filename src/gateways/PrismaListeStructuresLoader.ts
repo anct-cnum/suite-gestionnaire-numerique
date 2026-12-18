@@ -10,9 +10,20 @@ import {
   ListeStructuresReadModel,
   StructureListeReadModel,
 } from '@/use-cases/queries/RecupererListeStructures'
+import { ScopeFiltre } from '@/use-cases/queries/ResoudreContexte'
 import { ErrorReadModel } from '@/use-cases/queries/shared/ErrorReadModel'
 
 export class PrismaListeStructuresLoader implements ListeStructuresLoader {
+  // Structure de la liste d'un utilisateur : même périmètre que la liste, pour que lire une fiche et la
+  // trouver dans sa liste ne divergent jamais (MIN-ADR-009).
+  async estDansLaListe(structureId: number, scopeFiltre: ScopeFiltre): Promise<boolean> {
+    const structures = await prisma.$queryRaw<ReadonlyArray<Readonly<{ id: number }>>>`
+      WITH ${this.buildScopeCte({ scopeFiltre })}
+      SELECT id FROM structures_dans_scope WHERE id = ${structureId}
+    `
+    return structures.length > 0
+  }
+
   async get(filtres: FiltresListeStructures): Promise<ErrorReadModel | ListeStructuresReadModel> {
     try {
       const { pagination } = filtres
@@ -63,7 +74,7 @@ export class PrismaListeStructuresLoader implements ListeStructuresLoader {
   // Étape 1 — Périmètre d'accès : "quelles structures ai-je le droit de voir ?"
   // Le filtre géographique explicite (UI) prend le pas sur le scope, mais reste intersecté
   // avec lui (défense en profondeur — décision PO #1279) : départements, structure ou réseau (#2372 RG8).
-  private buildScopeCte(filtres: FiltresListeStructures): Prisma.Sql {
+  private buildScopeCte(filtres: Pick<FiltresListeStructures, 'geographique' | 'scopeFiltre'>): Prisma.Sql {
     const { geographique, scopeFiltre } = filtres
 
     if (geographique) {
@@ -98,40 +109,12 @@ export class PrismaListeStructuresLoader implements ListeStructuresLoader {
       )`
     }
 
-    if (scopeFiltre.type === 'departemental') {
-      const codesDepartements = [...scopeFiltre.codes]
-      return Prisma.sql`structures_dans_scope AS (
-        SELECT sa.id
-        FROM main.structure_administrative sa
-        LEFT JOIN main.adresse a ON a.id = sa.adresse_id
-        WHERE sa.deleted_at IS NULL
-          AND a.departement = ANY(${codesDepartements})
-      )`
-    }
-
-    if (scopeFiltre.type === 'structure') {
-      return Prisma.sql`structures_dans_scope AS (
-        SELECT sa.id
-        FROM main.structure_administrative sa
-        WHERE sa.deleted_at IS NULL
-          AND sa.id = ${scopeFiltre.id}
-      )`
-    }
-
-    if (scopeFiltre.type === 'reseau') {
-      return Prisma.sql`structures_dans_scope AS (
-        SELECT sa.id
-        FROM main.structure_administrative sa
-        WHERE sa.deleted_at IS NULL
-          AND sa.id IN (${structuresDuReseau(scopeFiltre.id)})
-      )`
-    }
-
-    // Scope national : aucune restriction d'accès
     return Prisma.sql`structures_dans_scope AS (
       SELECT sa.id
       FROM main.structure_administrative sa
+      LEFT JOIN main.adresse a ON a.id = sa.adresse_id
       WHERE sa.deleted_at IS NULL
+        ${intersectionStructuresAvecLeScope(scopeFiltre)}
     )`
   }
 
@@ -314,6 +297,7 @@ interface StructureQueryResult {
   typologie: null | string
 }
 
+// Périmètre d'accès (alias sa = structure, a = son adresse), seul ou recoupé avec le filtre géographique.
 function intersectionStructuresAvecLeScope(scopeFiltre: FiltresListeStructures['scopeFiltre']): Prisma.Sql {
   switch (scopeFiltre.type) {
     case 'departemental':
@@ -324,5 +308,7 @@ function intersectionStructuresAvecLeScope(scopeFiltre: FiltresListeStructures['
       return Prisma.sql`AND sa.id IN (${structuresDuReseau(scopeFiltre.id)})`
     case 'structure':
       return Prisma.sql`AND sa.id = ${scopeFiltre.id}`
+    case 'structure_et_departements':
+      return Prisma.sql`AND (a.departement = ANY(${[...scopeFiltre.codesCoportes]}) OR sa.id = ${scopeFiltre.id})`
   }
 }
