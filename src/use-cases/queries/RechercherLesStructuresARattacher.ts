@@ -6,6 +6,8 @@ const NOMBRE_MAXIMAL_DE_RESULTATS = 10
 // Espace groupement (#2442) : le gestionnaire d'un grand réseau recherche, parmi les structures inscrites dans MIN,
 // celle qu'il veut ajouter à son réseau (nom, SIRET/RIDET ou commune). Une structure appartient à un seul réseau
 // (#2371) : celles déjà dans son réseau ou dans un autre sont signalées, sans dire lequel (RG5, RG6).
+// Sans groupement (structure de rattachement d'un groupement à créer, #2464 RG9), la structure n'entre pas dans un
+// réseau : toutes sont libres.
 export class RechercherLesStructuresARattacher implements QueryHandler<Query, StructuresARattacherReadModel> {
   readonly #loader: StructuresARattacherLoader
 
@@ -61,12 +63,12 @@ export type StructureTrouveeReadModel = Readonly<{
 type Rattachement = 'autreReseau' | 'libre' | 'monReseau'
 
 type Query = Readonly<{
-  groupementId: number
+  groupementId?: number
   terme: string
 }>
 
-function rattachement(reseauActif: null | number, groupementId: number): Rattachement {
-  if (reseauActif === null) {
+function rattachement(reseauActif: null | number, groupementId: number | undefined): Rattachement {
+  if (reseauActif === null || groupementId === undefined) {
     return 'libre'
   }
   return reseauActif === groupementId ? 'monReseau' : 'autreReseau'
