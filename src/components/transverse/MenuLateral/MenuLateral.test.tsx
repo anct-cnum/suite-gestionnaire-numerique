@@ -385,6 +385,22 @@ describe('menu lateral', () => {
     expect(appariements).toHaveAttribute('href', '/appariements-lieux')
   })
 
+  // La fin de la bêta de l'espace groupement (#2467) ne touche pas aux autres fonctions bêta.
+  it("étant administrateur non bêta-testeur, quand j'affiche le menu latéral, alors la section DÉVELOPPEUR n'est pas visible (#2467, T5)", () => {
+    // WHEN
+    render(
+      <menuActifContext.Provider value="/">
+        <MenuLateral contexte={new Contexte('administrateur_dispositif', [{ type: 'france' }], false)} />
+      </menuActifContext.Provider>
+    )
+
+    // THEN
+    const nav = screen.getByRole('navigation', { name: 'Menu inclusion numérique' })
+    expect(within(nav).queryByText('DÉVELOPPEUR', { selector: 'p' })).not.toBeInTheDocument()
+    expect(within(nav).queryByRole('link', { name: 'Structures administratives' })).not.toBeInTheDocument()
+    expect(within(nav).queryByRole('link', { name: 'Appariements de lieux' })).not.toBeInTheDocument()
+  })
+
   it("étant un utilisateur non bêta-testeur, quand j'affiche le menu latéral, alors la section BÊTA TESTEUR n'est pas visible", () => {
     // WHEN
     afficherMenuLateral()

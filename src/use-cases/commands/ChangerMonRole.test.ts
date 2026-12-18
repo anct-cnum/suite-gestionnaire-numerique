@@ -38,7 +38,7 @@ describe('changer mon rôle', () => {
     expect(spiedStructureRetiree).toBeUndefined()
   })
 
-  it('étant super admin bêta-testeur rattaché à une structure quand je prends le rôle gestionnaire groupement alors ma structure de rattachement est retirée', async () => {
+  it('étant super admin rattaché à une structure quand je prends le rôle gestionnaire groupement alors ma structure de rattachement est retirée', async () => {
     // WHEN
     const result = await new ChangerMonRole(utilisateurRepository).handle({
       nouveauRole: 'Gestionnaire groupement',
@@ -51,11 +51,24 @@ describe('changer mon rôle', () => {
     expect(spiedStructureRetiree).toStrictEqual({ idStructure: null, uid: 3 })
   })
 
-  it('étant super admin hors bêta quand je prends le rôle gestionnaire groupement alors le rôle n’est pas modifié', async () => {
+  it('étant super admin hors bêta quand je prends le rôle gestionnaire groupement alors le rôle est modifié (#2467, T2)', async () => {
     // WHEN
     const result = await new ChangerMonRole(utilisateurRepository).handle({
       nouveauRole: 'Gestionnaire groupement',
       uidUtilisateurCourant: 1,
+    })
+
+    // THEN
+    expect(result).toBe('OK')
+    expect(spiedUtilisateur.state.role.nom).toBe('Gestionnaire groupement')
+    expect(spiedUtilisateur.isBetaTesteur).toBe(false)
+  })
+
+  it('n’étant pas super admin quand je prends le rôle gestionnaire groupement alors le rôle n’est pas modifié', async () => {
+    // WHEN
+    const result = await new ChangerMonRole(utilisateurRepository).handle({
+      nouveauRole: 'Gestionnaire groupement',
+      uidUtilisateurCourant: 2,
     })
 
     // THEN
@@ -97,7 +110,6 @@ const utilisateurByUid: Readonly<Record<number, Utilisateur>> = {
     uid: { email: 'martin.tartempion@example.fr', value: 2 },
   }),
   3: utilisateurFactory({
-    isBetaTesteur: true,
     isSuperAdmin: true,
     structureUid: 10,
     uid: { email: 'martin.tartempion@example.fr', value: 3 },

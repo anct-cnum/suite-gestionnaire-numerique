@@ -1,41 +1,29 @@
 import { describe, expect, it } from 'vitest'
 
-import { EspaceGroupementFermeError, LectureSeuleGroupementError, verifierAccesGroupement } from './accesGroupement'
+import { LectureSeuleGroupementError, verifierAccesGroupement } from './accesGroupement'
 
-describe('accès à l’espace groupement (#2372)', () => {
-  it.each([
-    { intention: 'un autre rôle hors bêta, en écriture', isBetaTesteur: false, role: 'gestionnaire_structure' },
-    { intention: 'un autre rôle bêta-testeur, en écriture', isBetaTesteur: true, role: 'administrateur_dispositif' },
-  ])('laisse passer $intention', ({ isBetaTesteur, role }) => {
+describe('accès à l’espace groupement (#2372, #2467)', () => {
+  it('laisse passer un autre rôle, en écriture', () => {
     expect(() => {
-      verifierAccesGroupement({ isBetaTesteur, role }, { ouverteAuxGroupements: false })
+      verifierAccesGroupement({ role: 'administrateur_dispositif' }, { ouverteAuxGroupements: false })
     }).not.toThrow()
   })
 
-  it('refuse un gestionnaire de groupement hors bêta', () => {
+  it('laisse un gestionnaire de groupement lire, qu’il soit bêta-testeur ou non (#2467, T1)', () => {
     expect(() => {
-      verifierAccesGroupement({ isBetaTesteur: false, role: 'gestionnaire_groupement' })
-    }).toThrow(EspaceGroupementFermeError)
-  })
-
-  it('laisse un gestionnaire de groupement bêta-testeur lire', () => {
-    expect(() => {
-      verifierAccesGroupement({ isBetaTesteur: true, role: 'gestionnaire_groupement' })
+      verifierAccesGroupement({ role: 'gestionnaire_groupement' })
     }).not.toThrow()
   })
 
-  it('refuse l’écriture à un gestionnaire de groupement bêta-testeur', () => {
+  it('refuse à un gestionnaire de groupement une écriture non ouverte aux groupements (#2467, T3)', () => {
     expect(() => {
-      verifierAccesGroupement(
-        { isBetaTesteur: true, role: 'gestionnaire_groupement' },
-        { ouverteAuxGroupements: false }
-      )
+      verifierAccesGroupement({ role: 'gestionnaire_groupement' }, { ouverteAuxGroupements: false })
     }).toThrow(LectureSeuleGroupementError)
   })
 
-  it('laisse un gestionnaire de groupement bêta-testeur agir sur son compte et son équipe', () => {
+  it('laisse un gestionnaire de groupement faire une action ouverte aux groupements, comme ajouter ou détacher une structure de son réseau (#2467, T4)', () => {
     expect(() => {
-      verifierAccesGroupement({ isBetaTesteur: true, role: 'gestionnaire_groupement' }, { ouverteAuxGroupements: true })
+      verifierAccesGroupement({ role: 'gestionnaire_groupement' }, { ouverteAuxGroupements: true })
     }).not.toThrow()
   })
 })

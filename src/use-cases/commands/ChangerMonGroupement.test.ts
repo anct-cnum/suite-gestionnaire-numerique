@@ -10,11 +10,15 @@ describe('changer mon groupement', () => {
     spiedUidAndIdGroupement = null
   })
 
-  it('étant super admin et bêta-testeur quand je change de groupement alors il est modifié', async () => {
+  it.each([
+    { intention: 'super admin bêta-testeur', isBetaTesteur: true, isSuperAdmin: true },
+    { intention: 'super admin hors bêta (#2467, T2)', isBetaTesteur: false, isSuperAdmin: true },
+  ])('étant $intention quand je change de groupement alors il est modifié', async (droits) => {
     // WHEN
-    const result = await new ChangerMonGroupement(
-      utilisateurRepository({ isBetaTesteur: true, isSuperAdmin: true })
-    ).handle({ nouvelIdGroupement: 21, uidUtilisateurCourant: 1 })
+    const result = await new ChangerMonGroupement(utilisateurRepository(droits)).handle({
+      nouvelIdGroupement: 21,
+      uidUtilisateurCourant: 1,
+    })
 
     // THEN
     expect(result).toBe('OK')
@@ -22,8 +26,8 @@ describe('changer mon groupement', () => {
   })
 
   it.each([
-    { intention: 'super admin hors bêta', isBetaTesteur: false, isSuperAdmin: true },
     { intention: 'bêta-testeur sans être super admin', isBetaTesteur: true, isSuperAdmin: false },
+    { intention: 'ni super admin ni bêta-testeur', isBetaTesteur: false, isSuperAdmin: false },
   ])('étant $intention quand je change de groupement alors il n’est pas modifié', async (droits) => {
     // WHEN
     const result = await new ChangerMonGroupement(utilisateurRepository(droits)).handle({
