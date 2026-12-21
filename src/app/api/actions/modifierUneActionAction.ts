@@ -13,6 +13,7 @@ import { PrismaFeuilleDeRouteRepository } from '@/gateways/PrismaFeuilleDeRouteR
 import { PrismaGouvernanceRepository } from '@/gateways/PrismaGouvernanceRepository'
 import { PrismaTransactionRepository } from '@/gateways/PrismaTransactionRepository'
 import { PrismaUtilisateurRepository } from '@/gateways/PrismaUtilisateurRepository'
+import { nettoyerHtml } from '@/shared/nettoyerHtml'
 import { ResultAsync } from '@/use-cases/CommandHandler'
 import { ModifierUneAction } from '@/use-cases/commands/ModifierUneAction'
 
@@ -43,7 +44,7 @@ export async function modifierUneActionAction(actionParams: ActionParams): Resul
             subventionPrestation: actionParams.demandeDeSubvention.montantPrestation,
           }
         : undefined,
-      description: actionParams.description,
+      description: nettoyerHtml(actionParams.description),
       destinataires: actionParams.destinataires.map((destinataire) => destinataire),
       nom: actionParams.nom,
       porteurs: actionParams.porteurs,

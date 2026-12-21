@@ -13,6 +13,7 @@ import { PrismaFeuilleDeRouteRepository } from '@/gateways/PrismaFeuilleDeRouteR
 import { PrismaGouvernanceRepository } from '@/gateways/PrismaGouvernanceRepository'
 import { PrismaTransactionRepository } from '@/gateways/PrismaTransactionRepository'
 import { PrismaUtilisateurRepository } from '@/gateways/PrismaUtilisateurRepository'
+import { nettoyerHtml } from '@/shared/nettoyerHtml'
 import { ResultAsync } from '@/use-cases/CommandHandler'
 import { AjouterUneAction } from '@/use-cases/commands/AjouterUneAction'
 
@@ -32,7 +33,7 @@ export async function ajouterUneActionAction(actionParams: ActionParams): Result
       coFinancements: actionParams.coFinancements,
       contexte: actionParams.contexte,
       demandeDeSubvention: actionParams.demandeDeSubvention,
-      description: actionParams.description,
+      description: nettoyerHtml(actionParams.description),
       destinataires: actionParams.destinataires,
       feuilleDeRoute: actionParams.feuilleDeRoute,
       gouvernance: actionParams.gouvernance,

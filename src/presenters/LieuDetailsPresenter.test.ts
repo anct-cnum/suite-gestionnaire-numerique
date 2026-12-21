@@ -95,6 +95,22 @@ describe('lieu details presenter', () => {
       expect(viewModel.estLieuCoop).toBe(estLieuCoop)
     }
   )
+
+  it('quand la présentation détaillée enregistrée contient du HTML malveillant, alors elle est assainie pour l’affichage', () => {
+    // GIVEN
+    const readModel = {
+      ...createReadModel({}),
+      lieuAccueilPublic: {
+        presentationDetail: '<p>Contenu légitime</p><script>alert("xss")</script><img src="x" onerror="alert(1)">',
+      },
+    }
+
+    // WHEN
+    const viewModel = lieuDetailsPresenter(readModel, false, false, now)
+
+    // THEN
+    expect(viewModel.lieuAccueilPublic.presentationDetail).toBe('<p>Contenu légitime</p>')
+  })
 })
 
 function createReadModel(header: Partial<LieuDetailsReadModel['header']>): LieuDetailsReadModel {

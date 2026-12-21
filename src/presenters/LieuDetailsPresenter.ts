@@ -1,5 +1,6 @@
 import { formaterEnDateFrancaise } from '@/presenters/shared/date'
 import { CouleurFraicheur, couleurFraicheur, libellesFraicheur } from '@/shared/fraicheur'
+import { nettoyerHtml } from '@/shared/nettoyerHtml'
 import { LieuDetailsReadModel } from '@/use-cases/queries/RecupererLieuDetails'
 
 export function lieuDetailsPresenter(
@@ -35,7 +36,10 @@ export function lieuDetailsPresenter(
       itinerance: lieuDetailsReadModel.lieuAccueilPublic.itinerance,
       modalitesAcces: lieuDetailsReadModel.lieuAccueilPublic.modalitesAcces,
       modalitesAccueil: lieuDetailsReadModel.lieuAccueilPublic.modalitesAccueil,
-      presentationDetail: lieuDetailsReadModel.lieuAccueilPublic.presentationDetail,
+      presentationDetail:
+        lieuDetailsReadModel.lieuAccueilPublic.presentationDetail === undefined
+          ? undefined
+          : nettoyerHtml(lieuDetailsReadModel.lieuAccueilPublic.presentationDetail),
       presentationResume: lieuDetailsReadModel.lieuAccueilPublic.presentationResume,
       priseEnChargeSpecifique: lieuDetailsReadModel.lieuAccueilPublic.priseEnChargeSpecifique,
       priseRdvUrl: lieuDetailsReadModel.lieuAccueilPublic.priseRdvUrl,

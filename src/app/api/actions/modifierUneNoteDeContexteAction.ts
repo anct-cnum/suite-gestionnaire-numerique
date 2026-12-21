@@ -6,10 +6,10 @@ import { z } from 'zod'
 
 import { avecJournalisationMin } from './shared/journalisation'
 import prisma from '../../../../prisma/prismaClient'
-import { sanitizeDefaultOptions } from '@/app/shared/sanitizeDefaultOptions'
 import { getSessionUtilisateurId } from '@/gateways/NextAuthAuthentificationGateway'
 import { PrismaGouvernanceRepository } from '@/gateways/PrismaGouvernanceRepository'
 import { PrismaUtilisateurRepository } from '@/gateways/PrismaUtilisateurRepository'
+import { sanitizeDefaultOptions } from '@/shared/sanitizeDefaultOptions'
 import { ResultAsync } from '@/use-cases/CommandHandler'
 import { ModifierUneNoteDeContexte } from '@/use-cases/commands/ModifierUneNoteDeContexte'
 
