@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PrismaListeAidantsMediateursLoader } from './PrismaListeAidantsMediateursLoader'
 import { creerUnePersonne, creerUnePersonneAffectation, creerUneStructure, creerUnGroupement } from './testHelper'
 import prisma from '../../prisma/prismaClient'
+import { epochTime } from '@/shared/testHelper'
 import { FiltreGeographique } from '@/use-cases/queries/RecupererListeAidantsMediateurs'
 import { ScopeFiltre } from '@/use-cases/queries/ResoudreContexte'
 
@@ -217,7 +218,190 @@ describe('liste des aidants et médiateurs loader : aidant dans la liste', () =>
   })
 })
 
+// « Afficher les anciens » : un ancien (plus aucun emploi en cours) apparaît dans le périmètre de chacun
+// de ses anciens employeurs, même supprimé par la Coop, et une seule fois même s'il en a plusieurs.
+describe('liste des aidants et médiateurs loader : anciens aidants et médiateurs', () => {
+  beforeEach(async () => prisma.$queryRaw`START TRANSACTION`)
+
+  afterEach(async () => prisma.$queryRaw`ROLLBACK TRANSACTION`)
+
+  it.each<
+    Readonly<{
+      anciens: boolean
+      attendus: ReadonlyArray<string>
+      geographique?: FiltreGeographique
+      intention: string
+      scopeFiltre: ScopeFiltre
+    }>
+  >([
+    {
+      anciens: false,
+      attendus: ['Martin'],
+      intention: 'départemental sans les anciens : l’ancien est masqué',
+      scopeFiltre: { codes: ['26'], type: 'departemental' },
+    },
+    {
+      anciens: true,
+      attendus: ['Cartel', 'Martin'],
+      intention: 'départemental : le département d’un ancien employeur',
+      scopeFiltre: { codes: ['26'], type: 'departemental' },
+    },
+    {
+      anciens: true,
+      attendus: ['Cartel'],
+      intention: 'départemental : le département d’un autre ancien employeur',
+      scopeFiltre: { codes: ['38'], type: 'departemental' },
+    },
+    {
+      anciens: true,
+      attendus: [],
+      intention: 'départemental : un département sans lien avec l’ancien',
+      scopeFiltre: { codes: ['05'], type: 'departemental' },
+    },
+    {
+      anciens: true,
+      attendus: ['Cartel', 'Martin'],
+      intention: 'national : une seule fois malgré deux anciens employeurs',
+      scopeFiltre: { type: 'national' },
+    },
+    {
+      anciens: true,
+      attendus: ['Cartel', 'Martin'],
+      geographique: { code: '84', type: 'region' },
+      intention: 'national filtré sur la région des deux anciens employeurs : une seule fois',
+      scopeFiltre: { type: 'national' },
+    },
+    {
+      anciens: true,
+      attendus: ['Cartel'],
+      geographique: { code: '38', type: 'departement' },
+      intention: 'national filtré sur le département d’un ancien employeur',
+      scopeFiltre: { type: 'national' },
+    },
+    {
+      anciens: true,
+      attendus: ['Cartel'],
+      intention: 'structure : son ancien employé',
+      scopeFiltre: { id: 244605, type: 'structure' },
+    },
+    {
+      anciens: true,
+      attendus: [],
+      geographique: { code: '26', type: 'departement' },
+      intention: 'structure filtrée sur le département d’un autre ancien employeur',
+      scopeFiltre: { id: 244605, type: 'structure' },
+    },
+    {
+      anciens: true,
+      attendus: ['Cartel', 'Martin'],
+      intention: 'co-porteuse : un ancien d’un département co-porté',
+      scopeFiltre: { codesCoportes: ['38'], id: 244603, type: 'structure_et_departements' },
+    },
+  ])('$intention → $attendus', async ({ anciens, attendus, geographique, scopeFiltre }) => {
+    // GIVEN
+    await creerUneStructure({ departementCode: '26', id: 244603, nom: 'Structure de la Drôme' })
+    await creerUneStructure({ departementCode: '38', id: 244605, nom: 'Structure de l’Isère' })
+    await creerUnMediateur('Martin', 244603)
+    await creerUnVraiAncienMediateur('Cartel', [244603, 244605])
+
+    // WHEN
+    const liste = await new PrismaListeAidantsMediateursLoader().get({
+      anciens,
+      geographique,
+      pagination: { limite: 10, page: 1 },
+      scopeFiltre,
+    })
+
+    // THEN
+    expect(nomsDesAidants(liste)).toStrictEqual(attendus)
+    expect('type' in liste ? undefined : liste.total).toBe(attendus.length)
+  })
+
+  it('un ancien médiateur garde son rôle de médiateur, à l’affichage comme au filtre', async () => {
+    // GIVEN
+    await creerUneStructure({ departementCode: '26', id: 244603, nom: 'Structure de la Drôme' })
+    await creerUnVraiAncienMediateur('Cartel', [244603])
+    const filtres = {
+      anciens: true,
+      pagination: { limite: 10, page: 1 },
+      scopeFiltre: { codes: ['26'], type: 'departemental' },
+    } as const
+
+    // WHEN
+    const parMediateur = await new PrismaListeAidantsMediateursLoader().get({ ...filtres, roles: ['Médiateur'] })
+    const parAidant = await new PrismaListeAidantsMediateursLoader().get({ ...filtres, roles: ['Aidant'] })
+
+    // THEN
+    expect('type' in parMediateur ? [] : parMediateur.aidants).toStrictEqual([
+      expect.objectContaining({ estActif: false, nom: 'Cartel', role: ['Médiateur'] }),
+    ])
+    expect(nomsDesAidants(parAidant)).toStrictEqual([])
+  })
+
+  it('un ancien aidant reste un aidant, à l’affichage comme au filtre', async () => {
+    // GIVEN
+    await creerUneStructure({ departementCode: '26', id: 244603, nom: 'Structure de la Drôme' })
+    const personneId = await creerUnePersonne({ is_mediateur: false, nom: 'Leroy' })
+    await creerUnePersonneAffectation({
+      est_active: false,
+      personne_id: personneId,
+      source: 'aidants-connect',
+      structure_id: 244603,
+      type: 'structure_emploi',
+    })
+    const filtres = {
+      anciens: true,
+      pagination: { limite: 10, page: 1 },
+      scopeFiltre: { codes: ['26'], type: 'departemental' },
+    } as const
+
+    // WHEN
+    const parAidant = await new PrismaListeAidantsMediateursLoader().get({ ...filtres, roles: ['Aidant'] })
+    const parMediateur = await new PrismaListeAidantsMediateursLoader().get({ ...filtres, roles: ['Médiateur'] })
+
+    // THEN
+    expect('type' in parAidant ? [] : parAidant.aidants).toStrictEqual([
+      expect.objectContaining({ estActif: false, nom: 'Leroy', role: ['aidant'] }),
+    ])
+    expect(nomsDesAidants(parMediateur)).toStrictEqual([])
+  })
+
+  it('la fiche d’un ancien est lisible depuis le département d’un ancien employeur', async () => {
+    // GIVEN
+    await creerUneStructure({ departementCode: '26', id: 244603, nom: 'Structure de la Drôme' })
+    const ancienId = await creerUnVraiAncienMediateur('Cartel', [244603])
+
+    // WHEN
+    const estDansLaListe = await new PrismaListeAidantsMediateursLoader().estDansLaListe(ancienId, {
+      codes: ['26'],
+      type: 'departemental',
+    })
+
+    // THEN
+    expect(estDansLaListe).toBe(true)
+  })
+})
+
 type NomAidant = 'Bernard' | 'Durand' | 'Martin' | 'Petit' | 'Roux'
+
+// Ancien sans plus aucun emploi en cours, fiche supprimée par la Coop.
+async function creerUnVraiAncienMediateur(nom: string, anciennesStructures: ReadonlyArray<number>): Promise<number> {
+  const personneId = await creerUnePersonne({
+    deleted_at: epochTime,
+    deleted_by: ['coop'],
+    is_mediateur: true,
+    nom,
+  })
+  for (const structureId of anciennesStructures) {
+    await creerUnePersonneAffectation({
+      est_active: false,
+      personne_id: personneId,
+      structure_id: structureId,
+      type: 'structure_emploi',
+    })
+  }
+  return personneId
+}
 
 async function creerUnAncienMediateur(
   nom: string,
