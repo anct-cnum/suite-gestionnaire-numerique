@@ -315,6 +315,32 @@ describe('liste des aidants et médiateurs loader : anciens aidants et médiateu
     // THEN
     expect(nomsDesAidants(liste)).toStrictEqual(attendus)
     expect('type' in liste ? undefined : liste.total).toBe(attendus.length)
+    expect('type' in liste ? undefined : liste.totalActeursNumerique).toBe(attendus.length)
+  })
+
+  it('le bloc des aidants et médiateurs compte chaque personne du périmètre une fois, sans tenir compte de la recherche', async () => {
+    // GIVEN
+    await creerUneStructure({ departementCode: '26', id: 244603, nom: 'Structure de la Drôme' })
+    const martinId = await creerUnMediateur('Martin', 244603)
+    await prisma.formation.createMany({
+      data: [
+        { label: 'CCP1', personne_id: martinId },
+        { label: 'CCP2', personne_id: martinId },
+      ],
+    })
+    await creerUnVraiAncienMediateur('Cartel', [244603])
+
+    // WHEN
+    const liste = await new PrismaListeAidantsMediateursLoader().get({
+      anciens: true,
+      pagination: { limite: 10, page: 1 },
+      recherche: 'Cartel',
+      scopeFiltre: { codes: ['26'], type: 'departemental' },
+    })
+
+    // THEN
+    expect(nomsDesAidants(liste)).toStrictEqual(['Cartel'])
+    expect('type' in liste ? undefined : liste.totalActeursNumerique).toBe(2)
   })
 
   it('un ancien médiateur garde son rôle de médiateur, à l’affichage comme au filtre', async () => {

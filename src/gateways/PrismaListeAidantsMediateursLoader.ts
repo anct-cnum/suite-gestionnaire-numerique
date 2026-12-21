@@ -247,14 +247,13 @@ export class PrismaListeAidantsMediateursLoader implements ListeAidantsMediateur
     const scopeCte = this.buildScopeCte(filtres)
     const whereConditions = this.buildWhereConditions(roles, habilitations, formations)
 
-    const result = await prisma.$queryRaw<
-      Array<{ aidant_connect: bigint; conseillers_numeriques: bigint; mediateur: bigint }>
-    >`
+    // Une ligne par personne de la liste (anciens compris s'ils sont affichés) : la jointure sur les formations
+    // peut en produire plusieurs, d'où le DISTINCT.
+    const result = await prisma.$queryRaw<Array<{ conseillers_numeriques: bigint; personnes: bigint }>>`
       WITH ${scopeCte}
       SELECT
-        COUNT(*) FILTER (WHERE pe.est_actuellement_conseiller_numerique = true) AS conseillers_numeriques,
-        COUNT(*) FILTER (WHERE pe.est_actuellement_mediateur_en_poste = true AND pe.est_actuellement_conseiller_numerique = false) AS mediateur,
-        COUNT(*) FILTER (WHERE pe.est_actuellement_aidant_numerique_en_poste = true) AS aidant_connect
+        COUNT(DISTINCT pe.id) AS personnes,
+        COUNT(DISTINCT pe.id) FILTER (WHERE pe.est_actuellement_conseiller_numerique = true) AS conseillers_numeriques
       FROM min.personne_enrichie pe
       JOIN personnes_dans_scope pds ON pds.id = pe.id
       LEFT JOIN main.formation f ON pe.id = f.personne_id
@@ -262,11 +261,8 @@ export class PrismaListeAidantsMediateursLoader implements ListeAidantsMediateur
         ${whereConditions}
     `
 
+    const totalActeursNumerique = Number(result[0]?.personnes ?? 0)
     const totalConseillersNumerique = Number(result[0]?.conseillers_numeriques ?? 0)
-    const totalActeursNumerique =
-      Number(result[0]?.conseillers_numeriques ?? 0) +
-      Number(result[0]?.aidant_connect ?? 0) +
-      Number(result[0]?.mediateur ?? 0)
 
     return { totalActeursNumerique, totalConseillersNumerique }
   }
