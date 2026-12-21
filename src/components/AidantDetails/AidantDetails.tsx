@@ -6,6 +6,7 @@ import AidantDetailsLieuxActivite from '@/components/AidantDetails/AidantDetails
 import AidantDetailsStructureEmployeuse from '@/components/AidantDetails/AidantDetailsStructureEmployeuse'
 import MenuCollant, { type SideMenuItem } from '@/components/AidantDetails/MenuCollant'
 import styles from '@/components/AidantDetails/MenuCollant.module.css'
+import TableauVide from '@/components/shared/TableauVide/TableauVide'
 
 export type AidantDetailsHeaderData = Readonly<{
   modificationAutheur?: string
@@ -88,9 +89,26 @@ export default function AidantDetails(props: Props): ReactElement {
           </div>
 
           <div id="structures-employeuses">
-            {data.structuresEmployeuses.map((structure) => (
-              <AidantDetailsStructureEmployeuse data={structure} key={structure.nom} />
-            ))}
+            {data.structuresEmployeuses.length === 0 ? (
+              <section
+                aria-labelledby="structure-employeuse-titre"
+                className="grey-border border-radius fr-mb-2w fr-p-4w"
+              >
+                <header className="separator fr-mb-6w">
+                  <h2 className="fr-h6" id="structure-employeuse-titre">
+                    Structure employeuse
+                  </h2>
+                </header>
+                <TableauVide variante="bleuFrance">
+                  <span className="fr-text--bold">👻 Aucune structure employeuse trouvée</span>
+                  {` pour ${data.informationsPersonnelles.nom} ${data.informationsPersonnelles.prenom}`}
+                </TableauVide>
+              </section>
+            ) : (
+              data.structuresEmployeuses.map((structure) => (
+                <AidantDetailsStructureEmployeuse data={structure} key={structure.nom} />
+              ))
+            )}
           </div>
 
           <div id="lieux-activite">
