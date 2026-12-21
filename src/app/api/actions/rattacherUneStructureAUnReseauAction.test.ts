@@ -12,13 +12,10 @@ import { UnUtilisateurReadModel } from '@/use-cases/queries/shared/UnUtilisateur
 import { utilisateurReadModelFactory } from '@/use-cases/testHelper'
 
 describe('rattacher une structure à un réseau action', () => {
-  it.each([
-    { intention: 'un administrateur', utilisateur: utilisateurReadModelFactory() },
-    { intention: 'le gestionnaire du réseau (#2442)', utilisateur: gestionnaireDuGroupement(21) },
-  ])('$intention rattache la structure et le cache de la page est purgé', async ({ utilisateur }) => {
+  it('le gestionnaire du réseau (#2442) rattache la structure et le cache de la page est purgé', async () => {
     // GIVEN
     vi.spyOn(ssoGateway, 'getSessionUtilisateurId').mockResolvedValueOnce(1)
-    vi.spyOn(PrismaUtilisateurLoader.prototype, 'findById').mockResolvedValueOnce(utilisateur)
+    vi.spyOn(PrismaUtilisateurLoader.prototype, 'findById').mockResolvedValueOnce(gestionnaireDuGroupement(21))
     vi.spyOn(RattacherUneStructureAUnReseau.prototype, 'handle').mockResolvedValueOnce('OK')
     vi.spyOn(nextCache, 'revalidatePath').mockImplementationOnce(() => undefined)
 
@@ -76,6 +73,8 @@ describe('rattacher une structure à un réseau action', () => {
   })
 
   it.each([
+    // Il consulte les groupements, le gestionnaire du réseau gère ses structures (#2473, RG2).
+    { intention: 'un administrateur', utilisateur: utilisateurReadModelFactory() },
     { intention: 'le gestionnaire d’un autre réseau (#2442, T17)', utilisateur: gestionnaireDuGroupement(22) },
     {
       intention: 'un gestionnaire de département',
