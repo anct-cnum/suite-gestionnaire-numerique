@@ -1,7 +1,10 @@
+import * as nextCache from 'next/cache'
 import { describe, expect, it } from 'vitest'
 
 import { modifierLieuInclusionDescriptionAction } from './modifierLieuInclusionDescriptionAction'
+import * as droitsLieu from './shared/verifierDroitsLieu'
 import * as ssoGateway from '@/gateways/NextAuthAuthentificationGateway'
+import { ModifierLieuInclusionDescription } from '@/use-cases/commands/ModifierLieuInclusionDescription'
 
 describe('modifier la description d’un lieu d’inclusion action', () => {
   it.each([
@@ -45,5 +48,27 @@ describe('modifier la description d’un lieu d’inclusion action', () => {
     // THEN
     expect(messages).toStrictEqual([message])
     expect(ssoGateway.getSessionUtilisateurId).not.toHaveBeenCalled()
+  })
+
+  it('quand la présentation détaillée contient du HTML malveillant, alors elle est assainie avant l’enregistrement', async () => {
+    // GIVEN
+    vi.spyOn(droitsLieu, 'verifierDroitsLieu').mockResolvedValueOnce({
+      lieuId: '42',
+      statut: 'ok',
+    } as Awaited<ReturnType<typeof droitsLieu.verifierDroitsLieu>>)
+    vi.spyOn(nextCache, 'revalidatePath').mockImplementationOnce(() => undefined)
+    vi.spyOn(ModifierLieuInclusionDescription.prototype, 'handle').mockResolvedValueOnce('OK')
+
+    // WHEN
+    await modifierLieuInclusionDescriptionAction({
+      path: '/lieu/42',
+      presentationDetail: '<p>Contenu légitime</p><script>alert("xss")</script><img src="x" onerror="alert(1)">',
+      structureId: '42',
+    })
+
+    // THEN
+    expect(ModifierLieuInclusionDescription.prototype.handle).toHaveBeenCalledWith(
+      expect.objectContaining({ presentationDetail: '<p>Contenu légitime</p>' })
+    )
   })
 })

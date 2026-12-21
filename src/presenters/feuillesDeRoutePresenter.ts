@@ -5,6 +5,7 @@ import { HyperLink, LabelValue } from './shared/labels'
 import { documentfeuilleDeRouteLink, feuilleDeRouteLink, membreLink } from './shared/link'
 import { formaterPoidsDeFichier, formatMontant } from './shared/number'
 import { formatPluriel } from './shared/text'
+import { nettoyerHtml } from '@/shared/nettoyerHtml'
 import { FeuillesDeRouteReadModel } from '@/use-cases/queries/RecupererLesFeuillesDeRoute'
 import { BesoinsPossible } from '@/use-cases/queries/shared/ActionReadModel'
 
@@ -169,7 +170,7 @@ function toActionViewModel(uidGouvernance: string, uidFeuilleDeRoute: string) {
           ]
         : [],
     },
-    description: action.description,
+    description: nettoyerHtml(action.description),
     libelleEnveloppe: action.subvention?.enveloppe ?? 'Aucune enveloppe',
     libellePorteurs: formatlibellePorteurs(action.porteurs),
     lienPourModifier: `${feuilleDeRouteLink(uidGouvernance, uidFeuilleDeRoute)}/action/${action.uid}/modifier`,

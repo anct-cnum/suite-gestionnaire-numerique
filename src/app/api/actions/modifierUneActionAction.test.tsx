@@ -32,4 +32,33 @@ describe('modifier une action action', () => {
     // THEN
     expect(messages).toStrictEqual(['OK'])
   })
+
+  it('quand la description contient du HTML malveillant, alors elle est assainie avant l’enregistrement', async () => {
+    // GIVEN
+    vi.spyOn(ssoGateway, 'getSessionUtilisateurId').mockResolvedValueOnce(1)
+    vi.spyOn(nextCache, 'revalidatePath').mockImplementationOnce(() => undefined)
+    vi.spyOn(ModifierUneAction.prototype, 'handle').mockResolvedValueOnce('OK')
+
+    // WHEN
+    await modifierUneActionAction({
+      anneeDeDebut: '2026',
+      besoins: ['etablir_diagnostic_territorial'],
+      budgetGlobal: 1000,
+      coFinancements: [],
+      contexte: 'Un contexte mis à jour',
+      description: '<p>Contenu légitime</p><script>alert("xss")</script><img src="x" onerror="alert(1)">',
+      destinataires: ['userFooId'],
+      feuilleDeRoute: 'uidFeuilleDeRoute',
+      gouvernance: 'gouvernanceFooId',
+      nom: 'Structurer une filière de reconditionnement locale 1',
+      path: '/some/path',
+      porteurs: ['userFooId'],
+      uid: 'uidFoo',
+    })
+
+    // THEN
+    expect(ModifierUneAction.prototype.handle).toHaveBeenCalledWith(
+      expect.objectContaining({ description: '<p>Contenu légitime</p>' })
+    )
+  })
 })

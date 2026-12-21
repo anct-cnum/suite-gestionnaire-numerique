@@ -15,6 +15,7 @@ import {
 } from './shared/reglesDuStandardLieu'
 import { verifierDroitsLieu } from './shared/verifierDroitsLieu'
 import { PrismaLieuInclusionRepository } from '@/gateways/PrismaLieuInclusionRepository'
+import { nettoyerHtml } from '@/shared/nettoyerHtml'
 import { ResultAsync } from '@/use-cases/CommandHandler'
 import { ModifierLieuInclusionDescription } from '@/use-cases/commands/ModifierLieuInclusionDescription'
 
@@ -43,7 +44,10 @@ export async function modifierLieuInclusionDescriptionAction(
         {
           horaires: validationResult.data.horaires,
           itinerance: validationResult.data.itinerance,
-          presentationDetail: validationResult.data.presentationDetail,
+          presentationDetail:
+            validationResult.data.presentationDetail === undefined
+              ? undefined
+              : nettoyerHtml(validationResult.data.presentationDetail),
           presentationResume: validationResult.data.presentationResume,
           priseRdvUrl: validationResult.data.priseRdvUrl,
           structureId: droits.lieuId,
