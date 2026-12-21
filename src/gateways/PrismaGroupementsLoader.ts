@@ -3,6 +3,7 @@ import prisma from '../../prisma/prismaClient'
 import { TypeGroupement } from '@/use-cases/commands/RattacherUneStructureAUnReseau'
 import {
   CriteresDeRecherche,
+  DepartementReadModel,
   GroupementReadModel,
   GroupementResumeReadModel,
   GroupementsLoader,
@@ -77,7 +78,25 @@ export class PrismaGroupementsLoader implements GroupementsLoader {
         )::int AS nombre_de_gestionnaires,
         sp.id AS structure_id,
         COALESCE(sp.denomination_antenne, sp.denomination_sirene) AS structure_nom,
-        sp.siret AS structure_siret
+        sp.siret AS structure_siret,
+        COALESCE(
+          (
+            SELECT array_agg(r.nom ORDER BY r.nom)
+            FROM main.groupement_territoire t
+            JOIN admin.region r ON r.code = t.region_code
+            WHERE t.groupement_id = g.id
+          ),
+          ARRAY[]::text[]
+        ) AS territoire_regions,
+        COALESCE(
+          (
+            SELECT json_agg(json_build_object('code', d.code, 'nom', d.nom) ORDER BY d.code)
+            FROM main.groupement_territoire t
+            JOIN admin.departement d ON d.code = t.departement_code
+            WHERE t.groupement_id = g.id
+          ),
+          '[]'::json
+        ) AS territoire_departements
       FROM main.groupement g
       LEFT JOIN main.structure_administrative sp ON sp.id = g.structure_porteuse_id
       WHERE ${correspondALaRecherche}
@@ -93,6 +112,7 @@ export class PrismaGroupementsLoader implements GroupementsLoader {
         nombreDeStructures: record.nombre_de_structures,
         structureDeRattachement:
           record.structure_id === null ? null : { nom: record.structure_nom, siret: record.structure_siret },
+        territoire: { departements: record.territoire_departements, regions: record.territoire_regions },
         type: record.type,
       })),
       nombreDeGrandsReseaux: compteurs.nombre_de_grands_reseaux,
@@ -121,17 +141,7 @@ async function resumes(id: number): Promise<ReadonlyArray<GroupementResumeReadMo
         FROM main.groupement_structure gs
         JOIN main.structure_administrative sa ON sa.id = gs.structure_administrative_id AND sa.deleted_at IS NULL
         WHERE gs.groupement_id = g.id AND gs.detache_le IS NULL
-      )::int AS nombre_de_structures,
-      COALESCE(
-        (
-          SELECT array_agg(COALESCE(r.nom, d.nom || ' (' || d.code || ')') ORDER BY COALESCE(r.nom, d.nom))
-          FROM main.groupement_territoire t
-          LEFT JOIN admin.region r ON r.code = t.region_code
-          LEFT JOIN admin.departement d ON d.code = t.departement_code
-          WHERE t.groupement_id = g.id
-        ),
-        ARRAY[]::text[]
-      ) AS territoire
+      )::int AS nombre_de_structures
     FROM main.groupement g
     WHERE g.id = ${id}
   `
@@ -140,7 +150,6 @@ async function resumes(id: number): Promise<ReadonlyArray<GroupementResumeReadMo
     id: record.id,
     nom: record.nom,
     nombreDeStructures: record.nombre_de_structures,
-    territoire: record.territoire,
     type: record.type,
   }))
 }
@@ -159,6 +168,8 @@ type GroupementDeLaListeRecord = Readonly<{
   structure_id: null | number
   structure_nom: null | string
   structure_siret: null | string
+  territoire_departements: ReadonlyArray<DepartementReadModel>
+  territoire_regions: ReadonlyArray<string>
   type: TypeGroupement
 }>
 
@@ -166,7 +177,6 @@ type GroupementRecord = Readonly<{
   id: number
   nom: string
   nombre_de_structures: number
-  territoire: ReadonlyArray<string>
   type: TypeGroupement
 }>
 

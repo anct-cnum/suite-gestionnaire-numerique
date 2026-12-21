@@ -17,14 +17,21 @@ describe('groupements loader', () => {
 
   afterEach(async () => prisma.$queryRaw`ROLLBACK TRANSACTION`)
 
-  it('liste les groupements avec leur structure de rattachement, leur nombre de structures et de gestionnaires', async () => {
+  it('liste les groupements : structure de rattachement, territoire, nombre de structures et de gestionnaires', async () => {
     // GIVEN
     await creerTerritoires()
     await creerUnGroupement({ id: 1, nom: 'Hinaura', type: 'hub' })
     await creerUnGroupement({ id: 21, nom: 'La Poste', type: 'grand_reseau' })
     await creerRattachements()
     await prisma.groupementRecord.update({ data: { structurePorteuseId: 1 }, where: { id: 21 } })
-    await prisma.groupementTerritoireRecord.create({ data: { departementCode: '75', groupementId: 1 } })
+    await prisma.groupementTerritoireRecord.createMany({
+      data: [
+        { departementCode: '75', groupementId: 1 },
+        { groupementId: 1, regionCode: '84' },
+        { departementCode: '13', groupementId: 1 },
+        { groupementId: 1, regionCode: '11' },
+      ],
+    })
     await creerUnUtilisateur({
       groupementId: 21,
       role: 'gestionnaire_groupement',
@@ -63,6 +70,13 @@ describe('groupements loader', () => {
           nombreDeGestionnaires: 1,
           nombreDeStructures: 2,
           structureDeRattachement: null,
+          territoire: {
+            departements: [
+              { code: '13', nom: 'Bouches-du-Rhône' },
+              { code: '75', nom: 'Paris' },
+            ],
+            regions: ['Auvergne-Rhône-Alpes', 'Île-de-France'],
+          },
           type: 'hub',
         },
         {
@@ -71,6 +85,7 @@ describe('groupements loader', () => {
           nombreDeGestionnaires: 1,
           nombreDeStructures: 1,
           structureDeRattachement: { nom: 'Bureau de Lyon', siret: '00000000000001' },
+          territoire: { departements: [], regions: [] },
           type: 'grand_reseau',
         },
       ],
@@ -148,7 +163,6 @@ describe('groupements loader', () => {
           siret: '00000000000002',
         },
       ],
-      territoire: [],
       type: 'grand_reseau',
     })
   })
@@ -172,6 +186,11 @@ async function creerTerritoires(): Promise<void> {
       (SELECT id FROM admin.region WHERE code = '11'),
       '75',
       'Paris'
+    ), (
+      public.ST_GeomFromText('MULTIPOLYGON(((0 0,0 1,1 1,0 0)))', 4326),
+      (SELECT id FROM admin.region WHERE code = '84'),
+      '13',
+      'Bouches-du-Rhône'
     )`
 }
 

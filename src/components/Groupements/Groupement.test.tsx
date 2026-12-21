@@ -1,96 +1,53 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import Groupement from './Groupement'
 import { renderComponent } from '../testHelper'
 import { GroupementViewModel } from '@/presenters/groupementsPresenter'
 
-describe('fiche d’un groupement', () => {
-  it('un hub affiche son territoire, sans rattachement possible', () => {
-    // WHEN
-    renderComponent(<Groupement viewModel={viewModelFactory({ estReseau: false, nom: 'Hinaura', type: 'Hub' })} />)
-
-    // THEN
-    expect(screen.getByRole('heading', { level: 1, name: 'Hinaura' })).toBeInTheDocument()
-    expect(screen.getByText('Auvergne-Rhône-Alpes')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Rattacher' })).not.toBeInTheDocument()
-  })
-
-  it('un réseau liste ses structures rattachées et détachées', () => {
+// La fiche d'un grand réseau est consultée par l'administrateur, qui ne gère plus ses structures : c'est le rôle
+// du gestionnaire du réseau (#2473, RG2).
+describe('fiche d’un grand réseau', () => {
+  it('liste ses structures rattachées et détachées, sans ajout ni détachement', () => {
     // WHEN
     renderComponent(<Groupement viewModel={viewModelFactory()} />)
 
     // THEN
+    expect(screen.getByRole('heading', { level: 1, name: 'La Poste' })).toBeInTheDocument()
+    expect(screen.getByText('Grand réseau')).toBeInTheDocument()
     const rattachees = screen.getByRole('table', { name: 'Structures rattachées' })
+    expect(
+      within(rattachees)
+        .getAllByRole('columnheader')
+        .map((enTete) => enTete.textContent)
+    ).toStrictEqual(['Structure', 'SIRET', 'Commune', 'Origine'])
     expect(within(rattachees).getByRole('link', { name: 'Bureau de Lyon' })).toHaveAttribute('href', '/structure/1')
     expect(within(rattachees).getByRole('cell', { name: 'Import' })).toBeInTheDocument()
     const detachees = screen.getByRole('table', { name: 'Structures détachées' })
+    expect(
+      within(detachees)
+        .getAllByRole('columnheader')
+        .map((enTete) => enTete.textContent)
+    ).toStrictEqual(['Structure', 'SIRET', 'Commune', 'Détachée le'])
     expect(within(detachees).getByRole('cell', { name: '01/01/1970' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Rattacher' })).toBeDisabled()
+    expect(screen.queryByRole('heading', { name: 'Rattacher une structure' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('quand je détache une structure alors l’action est appelée et la page rafraîchie', async () => {
-    // GIVEN
-    const detacherUneStructureDUnReseauAction = vi
-      .fn<() => Promise<ReadonlyArray<string>>>()
-      .mockResolvedValueOnce(['OK'])
-    const refresh = vi.fn<() => void>()
-    renderComponent(<Groupement viewModel={viewModelFactory()} />, {
-      detacherUneStructureDUnReseauAction,
-      pathname: '/groupements/21',
-      router: {
-        back: vi.fn<() => void>(),
-        bfcacheId: '',
-        forward: vi.fn<() => void>(),
-        prefetch: vi.fn<() => void>(),
-        push: vi.fn<() => void>(),
-        refresh,
-        replace: vi.fn<() => void>(),
-      },
-    })
-
+  it('sans structure rattachée ni détachée, le dit', () => {
     // WHEN
-    fireEvent.click(screen.getByRole('button', { name: 'Détacher' }))
+    renderComponent(<Groupement viewModel={viewModelFactory({ structuresDetachees: [], structuresRattachees: [] })} />)
 
     // THEN
-    expect(detacherUneStructureDUnReseauAction).toHaveBeenCalledWith({
-      groupementId: 21,
-      path: '/groupements/21',
-      structureId: 1,
-    })
-    await waitFor(() => {
-      expect(refresh).toHaveBeenCalledWith()
-    })
-  })
-
-  it('quand je rattache de nouveau une structure détachée et que c’est refusé alors l’erreur s’affiche', async () => {
-    // GIVEN
-    const rattacherUneStructureAUnReseauAction = vi
-      .fn<() => Promise<ReadonlyArray<string>>>()
-      .mockResolvedValueOnce(['Structure introuvable'])
-    renderComponent(<Groupement viewModel={viewModelFactory()} />, {
-      pathname: '/groupements/21',
-      rattacherUneStructureAUnReseauAction,
-    })
-
-    // WHEN
-    fireEvent.click(screen.getByRole('button', { name: 'Rattacher de nouveau' }))
-
-    // THEN
-    expect(rattacherUneStructureAUnReseauAction).toHaveBeenCalledWith({
-      groupementId: 21,
-      path: '/groupements/21',
-      structureId: 2,
-    })
-    const messageErreur = await screen.findByText('Structure introuvable', { exact: false })
-    expect(messageErreur).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Structures rattachées (0)' })).toBeInTheDocument()
+    expect(screen.getByText('Aucune structure n’est rattachée à ce réseau.')).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 })
 
 function viewModelFactory(override?: Partial<GroupementViewModel>): GroupementViewModel {
   return {
-    estReseau: true,
-    id: 21,
     nom: 'La Poste',
     structuresDetachees: [
       {
@@ -114,7 +71,6 @@ function viewModelFactory(override?: Partial<GroupementViewModel>): GroupementVi
         siret: '35600000000048',
       },
     ],
-    territoire: 'Auvergne-Rhône-Alpes',
     type: 'Grand réseau',
     ...override,
   }
