@@ -19,6 +19,7 @@ import { changerMaStructureAction } from '@/app/api/actions/changerMaStructureAc
 import { changerMonDepartementAction } from '@/app/api/actions/changerMonDepartementAction'
 import { changerMonGroupementAction } from '@/app/api/actions/changerMonGroupementAction'
 import { changerMonRoleAction } from '@/app/api/actions/changerMonRoleAction'
+import { creerUnGroupementAction } from '@/app/api/actions/creerUnGroupementAction'
 import { creerUnLieuInclusionAction } from '@/app/api/actions/creerUnLieuInclusionAction'
 import { deciderAppariementLieuAction } from '@/app/api/actions/deciderAppariementLieuAction'
 import { definirUnCoPorteurAction } from '@/app/api/actions/definirUnCoPorteurAction'
@@ -47,6 +48,7 @@ import { rechercherAdressesAction } from '@/app/api/actions/rechercherAdressesAc
 import { rechercherDesStructuresARattacherAction } from '@/app/api/actions/rechercherDesStructuresARattacherAction'
 import { rechercherLieuxInclusionSimilairesAction } from '@/app/api/actions/rechercherLieuxInclusionSimilairesAction'
 import { rechercherUneEntrepriseAction } from '@/app/api/actions/rechercherUneEntrepriseAction'
+import { rechercherUneStructureDeRattachementAction } from '@/app/api/actions/rechercherUneStructureDeRattachementAction'
 import { reinviterUnUtilisateurAction } from '@/app/api/actions/reinviterUnUtilisateurAction'
 import { rejoindreUneGouvernanceAction } from '@/app/api/actions/rejoindreUneGouvernanceAction'
 import { retirerUnCoPorteurAction } from '@/app/api/actions/retirerUnCoPorteurAction'
@@ -89,6 +91,7 @@ export default function ClientContext({
       changerMonDepartementAction,
       changerMonGroupementAction,
       changerMonRoleAction,
+      creerUnGroupementAction,
       creerUnLieuInclusionAction,
       deciderAppariementLieuAction,
       definirUnCoPorteurAction,
@@ -118,6 +121,7 @@ export default function ClientContext({
       rechercherDesStructuresARattacherAction,
       rechercherLieuxInclusionSimilairesAction,
       rechercherUneEntrepriseAction,
+      rechercherUneStructureDeRattachementAction,
       reinviterUnUtilisateurAction,
       rejoindreUneGouvernanceAction,
       retirerUnCoPorteurAction,
@@ -161,6 +165,7 @@ export type ClientContextProviderValue = Readonly<{
   changerMonDepartementAction: typeof changerMonDepartementAction
   changerMonGroupementAction: typeof changerMonGroupementAction
   changerMonRoleAction: typeof changerMonRoleAction
+  creerUnGroupementAction: typeof creerUnGroupementAction
   creerUnLieuInclusionAction: typeof creerUnLieuInclusionAction
   deciderAppariementLieuAction: typeof deciderAppariementLieuAction
   definirUnCoPorteurAction: typeof definirUnCoPorteurAction
@@ -190,6 +195,7 @@ export type ClientContextProviderValue = Readonly<{
   rechercherDesStructuresARattacherAction: typeof rechercherDesStructuresARattacherAction
   rechercherLieuxInclusionSimilairesAction: typeof rechercherLieuxInclusionSimilairesAction
   rechercherUneEntrepriseAction: typeof rechercherUneEntrepriseAction
+  rechercherUneStructureDeRattachementAction: typeof rechercherUneStructureDeRattachementAction
   reinviterUnUtilisateurAction: typeof reinviterUnUtilisateurAction
   rejoindreUneGouvernanceAction: typeof rejoindreUneGouvernanceAction
   retirerUnCoPorteurAction: typeof retirerUnCoPorteurAction

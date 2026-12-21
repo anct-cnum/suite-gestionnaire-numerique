@@ -30,6 +30,23 @@ describe('rechercher les structures à rattacher à un réseau', () => {
     })
   })
 
+  it('pour la structure de rattachement d’un groupement à créer, toutes les structures trouvées sont libres (#2464, RG9)', async () => {
+    // GIVEN
+    const loader = new LoaderSpy([
+      structureTrouvee({ id: 1, reseauActif: null }),
+      structureTrouvee({ id: 2, reseauActif: 22 }),
+    ])
+
+    // WHEN
+    const resultat = await new RechercherLesStructuresARattacher(loader).handle({ terme: 'Croix' })
+
+    // THEN
+    expect(resultat.structures).toStrictEqual([
+      { ...structureSansReseau({ id: 1 }), rattachement: 'libre' },
+      { ...structureSansReseau({ id: 2 }), rattachement: 'libre' },
+    ])
+  })
+
   it('montre au plus 10 structures et signale qu’il y en a d’autres', async () => {
     // GIVEN
     const loader = new LoaderSpy(

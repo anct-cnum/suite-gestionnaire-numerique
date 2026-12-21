@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { groupementPresenter, groupementsPresenter } from './groupementsPresenter'
+import { groupementPresenter, groupementsPresenter, territoiresDUnHubPresenter } from './groupementsPresenter'
 
 describe('groupements presenter', () => {
   it('présente chaque groupement avec sa structure de rattachement, ses structures et ses gestionnaires', () => {
@@ -170,6 +170,36 @@ describe('groupements presenter', () => {
       ],
       territoire: 'Territoire non renseigné',
       type: 'Grand réseau',
+    })
+  })
+
+  it('propose pour le territoire d’un hub chaque région une fois et chaque département avec son code (#2464, RG10)', () => {
+    // WHEN
+    const viewModel = territoiresDUnHubPresenter([
+      { codeDepartement: '2A', codeRegion: '94', nomDepartement: 'Corse-du-Sud', nomRegion: 'Corse' },
+      { codeDepartement: '2B', codeRegion: '94', nomDepartement: 'Haute-Corse', nomRegion: 'Corse' },
+      { codeDepartement: '75', codeRegion: '11', nomDepartement: 'Paris', nomRegion: 'Île-de-France' },
+      {
+        codeDepartement: '13',
+        codeRegion: '93',
+        nomDepartement: 'Bouches-du-Rhône',
+        nomRegion: 'Provence-Alpes-Côte d’Azur',
+      },
+    ])
+
+    // THEN
+    expect(viewModel).toStrictEqual({
+      departements: [
+        { label: '13 · Bouches-du-Rhône', value: '13' },
+        { label: '2A · Corse-du-Sud', value: '2A' },
+        { label: '2B · Haute-Corse', value: '2B' },
+        { label: '75 · Paris', value: '75' },
+      ],
+      regions: [
+        { label: 'Corse', value: '94' },
+        { label: 'Île-de-France', value: '11' },
+        { label: 'Provence-Alpes-Côte d’Azur', value: '93' },
+      ],
     })
   })
 })
