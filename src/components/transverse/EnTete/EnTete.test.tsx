@@ -196,35 +196,29 @@ describe('en-tête : en tant qu’utilisateur authentifié', () => {
       expect(screen.queryByLabelText('Structure')).not.toBeInTheDocument()
     })
 
-    it.each([
-      { intention: 'étant superadmin', peutChangerDeRole: true },
-      { intention: 'n’étant pas superadmin', peutChangerDeRole: false },
-    ])(
-      'si le rôle est gestionnaire_departement, $intention, alors le sélecteur de département s’affiche mais pas celui de structure',
-      ({ peutChangerDeRole }) => {
-        // GIVEN
-        renderComponent(<EnTete />, {
-          sessionUtilisateurViewModel: sessionUtilisateurViewModelFactory({
-            peutChangerDeRole,
-            role: {
-              doesItBelongToGroupeAdmin: false,
-              libelle: 'Rhône',
-              nom: 'Gestionnaire département',
-              pictogramme: 'maille',
-              rolesGerables: [],
-              type: 'gestionnaire_departement',
-            },
-          }),
-        })
+    it('si le rôle est gestionnaire_departement et que je suis superadmin, alors le sélecteur de département s’affiche mais pas celui de structure', () => {
+      // GIVEN
+      afficherLEnTeteGestionnaireDepartement(true)
 
-        // WHEN
-        jOuvreLeMenuUtilisateur()
+      // WHEN
+      jOuvreLeMenuUtilisateur()
 
-        // THEN
-        expect(screen.getByLabelText('Département')).toBeInTheDocument()
-        expect(screen.queryByLabelText('Structure')).not.toBeInTheDocument()
-      }
-    )
+      // THEN
+      expect(screen.getByLabelText('Département')).toBeInTheDocument()
+      expect(screen.queryByLabelText('Structure')).not.toBeInTheDocument()
+    })
+
+    it('si le rôle est gestionnaire_departement mais que je ne suis pas superadmin, alors le sélecteur de département ne s’affiche pas', () => {
+      // GIVEN
+      afficherLEnTeteGestionnaireDepartement(false)
+
+      // WHEN
+      jOuvreLeMenuUtilisateur()
+
+      // THEN
+      expect(screen.queryByLabelText('Département')).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Structure')).not.toBeInTheDocument()
+    })
 
     it('si le rôle est gestionnaire_region et que je suis superadmin, alors le sélecteur de région s’affiche mais pas celui de structure', () => {
       // GIVEN
@@ -339,6 +333,22 @@ describe('en-tête : en tant qu’utilisateur authentifié', () => {
       changerMonRoleAction: spiedChangerMonRoleAction,
       sessionUtilisateurViewModel: sessionUtilisateurViewModelFactory({
         peutChangerDeRole: true,
+      }),
+    })
+  }
+
+  function afficherLEnTeteGestionnaireDepartement(peutChangerDeRole: boolean): void {
+    renderComponent(<EnTete />, {
+      sessionUtilisateurViewModel: sessionUtilisateurViewModelFactory({
+        peutChangerDeRole,
+        role: {
+          doesItBelongToGroupeAdmin: false,
+          libelle: 'Rhône',
+          nom: 'Gestionnaire département',
+          pictogramme: 'maille',
+          rolesGerables: [],
+          type: 'gestionnaire_departement',
+        },
       }),
     })
   }
