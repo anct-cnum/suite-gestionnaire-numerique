@@ -36,6 +36,7 @@ export default async function GroupementController({ params }: Props): Promise<R
   }
 
   const readModel = await new RecupererUnGroupement(new PrismaGroupementsLoader()).handle({ id: idGroupement })
+  // Groupement inconnu, ou hub : seul un grand réseau a une fiche (#2473, RG3).
   if (readModel === undefined) {
     notFound()
   }

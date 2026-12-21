@@ -23,29 +23,29 @@ describe('liste des groupements', () => {
     expect(enTetes.map((enTete) => enTete.textContent)).toStrictEqual([
       'Groupement',
       'Structure de rattachement',
+      'Périmètre',
       'Structures rattachées',
       'Gestionnaires',
       'Actions',
     ])
   })
 
-  it('affiche pour chaque groupement son type, sa structure de rattachement et ses gestionnaires', () => {
+  it('affiche pour un grand réseau son type, sa structure de rattachement, ses structures et ses gestionnaires', () => {
     // WHEN
     afficherLaListe()
 
     // THEN
     const lignes = screen.getAllByRole('row')
     expect(lignes).toHaveLength(3)
-    const [groupement, structure, structures, gestionnaires] = within(lignes[1]).getAllByRole('cell')
+    const [groupement, structure, perimetre, structures, gestionnaires] = within(lignes[1]).getAllByRole('cell')
     expect(groupement.textContent).toBe('La PosteGrand réseau')
     expect(structure.textContent).toBe('La Poste · SiègeSIRET 35600000000048')
+    expect(perimetre.textContent).toBe('')
     expect(within(structures).getByRole('link', { name: '480' })).toHaveAttribute('href', '/groupements/21')
     expect(gestionnaires.textContent).toBe('2')
-    const [, structureAbsente] = within(lignes[2]).getAllByRole('cell')
-    expect(structureAbsente.textContent).toBe('Non renseignéeÀ compléter')
   })
 
-  it('le bouton œil ouvre la fiche du groupement', () => {
+  it('le bouton œil ouvre la fiche d’un grand réseau', () => {
     // WHEN
     afficherLaListe()
 
@@ -53,6 +53,24 @@ describe('liste des groupements', () => {
     const lien = screen.getByRole('link', { name: 'Voir le groupement La Poste' })
     expect(lien).toHaveAttribute('href', '/groupements/21')
     expect(lien).toHaveAttribute('title', 'Voir le groupement La Poste')
+  })
+
+  it('un hub affiche son périmètre, sans œil ni lien vers une fiche (#2473, RG1 et RG3)', () => {
+    // WHEN
+    afficherLaListe()
+
+    // THEN
+    const [groupement, structure, perimetre, structures, gestionnaires, actions] = within(
+      screen.getAllByRole('row')[2]
+    ).getAllByRole('cell')
+    expect(groupement.textContent).toBe('Hub du SudHub')
+    expect(structure.textContent).toBe('Non renseignéeÀ compléter')
+    expect(perimetre.textContent).toBe('Bretagne, 13 · Bouches-du-Rhône')
+    expect(structures.textContent).toBe('126')
+    expect(within(structures).queryByRole('link')).not.toBeInTheDocument()
+    expect(gestionnaires.textContent).toBe('0')
+    expect(actions.textContent).toBe('')
+    expect(screen.queryByRole('link', { name: 'Voir le groupement Hub du Sud' })).not.toBeInTheDocument()
   })
 
   it('quand je recherche un groupement, la liste repart de la première page avec ma recherche', async () => {
@@ -195,17 +213,19 @@ const viewModel: GroupementsViewModel = {
       nom: 'La Poste',
       nombreDeGestionnaires: '2',
       nombreDeStructures: '480',
+      perimetre: '',
       structureDeRattachement: { identifiant: 'SIRET 35600000000048', nom: 'La Poste · Siège' },
       type: 'Grand réseau',
     },
     {
       id: 24,
-      lien: '/groupements/24',
-      nom: 'Familles rurales',
+      lien: null,
+      nom: 'Hub du Sud',
       nombreDeGestionnaires: '0',
       nombreDeStructures: '126',
+      perimetre: 'Bretagne, 13 · Bouches-du-Rhône',
       structureDeRattachement: { identifiant: 'À compléter', nom: 'Non renseignée' },
-      type: 'Grand réseau',
+      type: 'Hub',
     },
   ],
   synthese: { grandsReseaux: '17', hubs: '14', surLeTotal: 'Sur 31 groupements' },

@@ -31,8 +31,8 @@ export async function rattacherUneStructureAUnReseauAction(actionParams: ActionP
 
       const { groupementId, path, structureId } = validationResult.data
 
-      // Garde : l'administrateur (#2399) ou le gestionnaire de ce réseau (#2442 RG12, #2444 RG10) ; le type du réseau
-      // (un hub n'a pas de structures rattachées) est contrôlé par la commande.
+      // Garde : le gestionnaire de ce réseau seul (#2442 RG12, #2444 RG10), pas l'administrateur (#2473, RG2) ; le type
+      // du réseau (un hub n'a pas de structures rattachées) est contrôlé par la commande.
       const utilisateur = await new PrismaUtilisateurLoader().findById(await getSessionUtilisateurId())
       const contexte = await resoudreContexte(utilisateur, new PrismaMembreLoader())
       if (!contexte.peutGererLeReseau(groupementId)) {

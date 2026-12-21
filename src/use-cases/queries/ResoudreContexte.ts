@@ -161,12 +161,10 @@ export class Contexte {
     )
   }
 
-  // Périmètre d'un réseau (#2442, #2444) : son gestionnaire y ajoute et en détache des structures ;
-  // l'administrateur le fait pour tous les réseaux (#2399). Le type du réseau est contrôlé par la commande.
+  // Périmètre d'un réseau (#2442, #2444) : seul son gestionnaire y ajoute et en détache des structures ;
+  // l'administrateur consulte les groupements sans gérer leurs structures (#2473, RG2). Le type du réseau est
+  // contrôlé par la commande.
   peutGererLeReseau(groupementId: number): boolean {
-    if (this.aCesRoles('administrateur_dispositif')) {
-      return true
-    }
     return this.aCesRoles('gestionnaire_groupement') && groupementId !== 0 && this.idGroupement() === groupementId
   }
 

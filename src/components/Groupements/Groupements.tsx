@@ -107,7 +107,14 @@ export default function Groupements({ territoires, viewModel }: Props): ReactEle
         <p className="fr-text--md fr-text--bold">Aucun groupement ne correspond à votre recherche.</p>
       ) : (
         <Table
-          enTetes={['Groupement', 'Structure de rattachement', 'Structures rattachées', 'Gestionnaires', 'Actions']}
+          enTetes={[
+            'Groupement',
+            'Structure de rattachement',
+            'Périmètre',
+            'Structures rattachées',
+            'Gestionnaires',
+            'Actions',
+          ]}
           multiline={true}
           titre="Groupements"
         >
@@ -158,6 +165,7 @@ function CarteDeSynthese({ indicateur, libelle, surLeTotal }: CarteDeSynthesePro
   )
 }
 
+// Un hub n'a pas de fiche (#2473, RG3) : ni lien sur son nombre de structures, ni œil.
 function LigneGroupement({ groupement }: LigneGroupementProps): ReactElement {
   const voir = `Voir le groupement ${groupement.nom}`
 
@@ -171,16 +179,23 @@ function LigneGroupement({ groupement }: LigneGroupementProps): ReactElement {
         <p className="fr-text--sm fr-m-0">{groupement.structureDeRattachement.nom}</p>
         <p className="fr-text--xs fr-text-mention--grey fr-m-0">{groupement.structureDeRattachement.identifiant}</p>
       </td>
+      <td>{groupement.perimetre}</td>
       <td>
-        <Link className="fr-link" href={groupement.lien}>
-          {groupement.nombreDeStructures}
-        </Link>
+        {groupement.lien === null ? (
+          groupement.nombreDeStructures
+        ) : (
+          <Link className="fr-link" href={groupement.lien}>
+            {groupement.nombreDeStructures}
+          </Link>
+        )}
       </td>
       <td>{groupement.nombreDeGestionnaires}</td>
       <td className="fr-cell--right">
-        <Link className="fr-btn fr-btn--tertiary fr-btn--sm fr-icon-eye-line" href={groupement.lien} title={voir}>
-          {voir}
-        </Link>
+        {groupement.lien === null ? null : (
+          <Link className="fr-btn fr-btn--tertiary fr-btn--sm fr-icon-eye-line" href={groupement.lien} title={voir}>
+            {voir}
+          </Link>
+        )}
       </td>
     </tr>
   )

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { groupementPresenter, groupementsPresenter, territoiresDUnHubPresenter } from './groupementsPresenter'
 
 describe('groupements presenter', () => {
-  it('présente chaque groupement avec sa structure de rattachement, ses structures et ses gestionnaires', () => {
+  it('présente chaque groupement : structure de rattachement, périmètre, structures et gestionnaires', () => {
     // WHEN
     const viewModel = groupementsPresenter(
       {
@@ -14,6 +14,13 @@ describe('groupements presenter', () => {
             nombreDeGestionnaires: 2,
             nombreDeStructures: 1225,
             structureDeRattachement: { nom: 'Hub du Sud', siret: '88213145600012' },
+            territoire: {
+              departements: [
+                { code: '13', nom: 'Bouches-du-Rhône' },
+                { code: '2A', nom: 'Corse-du-Sud' },
+              ],
+              regions: ['Bretagne', 'Normandie'],
+            },
             type: 'hub',
           },
           {
@@ -22,6 +29,7 @@ describe('groupements presenter', () => {
             nombreDeGestionnaires: 0,
             nombreDeStructures: 480,
             structureDeRattachement: { nom: 'La Poste', siret: '35600000000048' },
+            territoire: { departements: [], regions: [] },
             type: 'grand_reseau',
           },
           {
@@ -30,6 +38,7 @@ describe('groupements presenter', () => {
             nombreDeGestionnaires: 1,
             nombreDeStructures: 0,
             structureDeRattachement: null,
+            territoire: { departements: [], regions: [] },
             type: 'grand_reseau',
           },
           {
@@ -38,6 +47,7 @@ describe('groupements presenter', () => {
             nombreDeGestionnaires: 1,
             nombreDeStructures: 12,
             structureDeRattachement: { nom: null, siret: null },
+            territoire: { departements: [], regions: [] },
             type: 'grand_reseau',
           },
         ],
@@ -55,10 +65,12 @@ describe('groupements presenter', () => {
       groupements: [
         {
           id: 4,
-          lien: '/groupements/4',
+          // Un hub n'a pas de fiche (#2473, RG3).
+          lien: null,
           nom: 'Hub du Sud',
           nombreDeGestionnaires: '2',
           nombreDeStructures: '1\u202f225',
+          perimetre: 'Bretagne, Normandie, 13 · Bouches-du-Rhône, 2A · Corse-du-Sud',
           structureDeRattachement: { identifiant: 'SIRET 88213145600012', nom: 'Hub du Sud' },
           type: 'Hub',
         },
@@ -68,6 +80,7 @@ describe('groupements presenter', () => {
           nom: 'La Poste',
           nombreDeGestionnaires: '0',
           nombreDeStructures: '480',
+          perimetre: '',
           structureDeRattachement: { identifiant: 'SIRET 35600000000048', nom: 'La Poste · Siège' },
           type: 'Grand réseau',
         },
@@ -77,6 +90,7 @@ describe('groupements presenter', () => {
           nom: 'Familles rurales',
           nombreDeGestionnaires: '1',
           nombreDeStructures: '0',
+          perimetre: '',
           structureDeRattachement: { identifiant: 'À compléter', nom: 'Non renseignée' },
           type: 'Grand réseau',
         },
@@ -86,6 +100,7 @@ describe('groupements presenter', () => {
           nom: 'APF Handicap',
           nombreDeGestionnaires: '1',
           nombreDeStructures: '12',
+          perimetre: '',
           structureDeRattachement: { identifiant: 'SIRET non renseigné', nom: 'Nom non renseigné · Siège' },
           type: 'Grand réseau',
         },
@@ -93,6 +108,32 @@ describe('groupements presenter', () => {
       synthese: { grandsReseaux: '17', hubs: '14', surLeTotal: 'Sur 31 groupements' },
       total: 4,
     })
+  })
+
+  it('la cellule « Périmètre » d’un grand réseau reste vide, même s’il a un territoire (#2473, RG1)', () => {
+    // WHEN
+    const viewModel = groupementsPresenter(
+      {
+        groupements: [
+          {
+            id: 21,
+            nom: 'La Poste',
+            nombreDeGestionnaires: 0,
+            nombreDeStructures: 480,
+            structureDeRattachement: null,
+            territoire: { departements: [{ code: '75', nom: 'Paris' }], regions: ['Bretagne'] },
+            type: 'grand_reseau',
+          },
+        ],
+        nombreDeGrandsReseaux: 1,
+        nombreDeHubs: 0,
+        total: 1,
+      },
+      10
+    )
+
+    // THEN
+    expect(viewModel.groupements[0].perimetre).toBe('')
   })
 
   it.each([
@@ -137,14 +178,11 @@ describe('groupements presenter', () => {
           siret: null,
         },
       ],
-      territoire: [],
       type: 'grand_reseau',
     })
 
     // THEN
     expect(viewModel).toStrictEqual({
-      estReseau: true,
-      id: 21,
       nom: 'La Poste',
       structuresDetachees: [
         {
@@ -168,7 +206,6 @@ describe('groupements presenter', () => {
           siret: '35600000000048',
         },
       ],
-      territoire: 'Territoire non renseigné',
       type: 'Grand réseau',
     })
   })

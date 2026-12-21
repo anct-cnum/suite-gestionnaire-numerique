@@ -662,7 +662,7 @@ describe('contexte - espace groupement (#2372)', () => {
 })
 
 // Le type du réseau (hub ou grand réseau) n'est pas porté par le contexte : il est contrôlé par la commande.
-describe('contexte - gestion du périmètre d’un réseau (#2442, #2444)', () => {
+describe('contexte - gestion du périmètre d’un réseau (#2442, #2444, #2473)', () => {
   it('le gestionnaire d’un groupement gère le périmètre de son groupement', async () => {
     // WHEN
     const contexte = await resoudreContexte(
@@ -693,12 +693,15 @@ describe('contexte - gestion du périmètre d’un réseau (#2442, #2444)', () =
     expect(contexte.peutGererLeReseau(0)).toBe(false)
   })
 
-  it('un administrateur gère le périmètre de tous les réseaux', async () => {
+  it('un administrateur ne gère le périmètre d’aucun réseau (#2473, RG2)', async () => {
     // WHEN
-    const contexte = await resoudreContexte(utilisateurAvecRole('administrateur_dispositif'), loaderStub())
+    const contexte = await resoudreContexte(
+      utilisateurAvecRole('administrateur_dispositif', { groupementId: 21 }),
+      loaderStub()
+    )
 
     // THEN
-    expect(contexte.peutGererLeReseau(21)).toBe(true)
+    expect(contexte.peutGererLeReseau(21)).toBe(false)
   })
 
   it.each([

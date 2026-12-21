@@ -14,7 +14,7 @@ import { RechercherLesStructuresARattacher } from '@/use-cases/queries/Recherche
 import { resoudreContexte } from '@/use-cases/queries/ResoudreContexte'
 
 // Lecture seule : recherche du drawer « Ajouter une structure au réseau » (#2442), réservée à ceux qui peuvent
-// ajouter des structures à ce réseau (mêmes droits que l'ajout).
+// ajouter des structures à ce réseau (mêmes droits que l'ajout : pas l'administrateur, #2473).
 export async function rechercherDesStructuresARattacherAction(
   actionParams: ActionParams
 ): Promise<StructuresARattacherViewModel> {

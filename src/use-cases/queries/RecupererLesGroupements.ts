@@ -14,7 +14,7 @@ export class RecupererLesGroupements implements QueryHandler<CriteresDeRecherche
   }
 }
 
-// Fiche d'un groupement ; undefined s'il n'existe pas.
+// Fiche d'un grand réseau ; undefined s'il n'existe pas ou si c'est un hub, qui n'a pas de fiche (#2473, RG3).
 export class RecupererUnGroupement implements QueryHandler<Query, GroupementReadModel | undefined> {
   readonly #loader: GroupementsLoader
 
@@ -23,7 +23,8 @@ export class RecupererUnGroupement implements QueryHandler<Query, GroupementRead
   }
 
   async handle(query: Query): Promise<GroupementReadModel | undefined> {
-    return this.#loader.groupement(query.id)
+    const groupement = await this.#loader.groupement(query.id)
+    return groupement?.type === 'grand_reseau' ? groupement : undefined
   }
 }
 
@@ -57,7 +58,17 @@ export type GroupementDeLaListeReadModel = Readonly<{
   // Périmètre : structures rattachées d'un grand réseau, structures du territoire d'un hub.
   nombreDeStructures: number
   structureDeRattachement: null | StructureDeRattachementReadModel
+  // Régions (par nom) et départements (par code) d'un hub ; vides pour un grand réseau.
+  territoire: Readonly<{
+    departements: ReadonlyArray<DepartementReadModel>
+    regions: ReadonlyArray<string>
+  }>
   type: TypeGroupement
+}>
+
+export type DepartementReadModel = Readonly<{
+  code: string
+  nom: string
 }>
 
 export type StructureDeRattachementReadModel = Readonly<{
@@ -70,8 +81,6 @@ export type GroupementResumeReadModel = Readonly<{
   nom: string
   // Structures rattachées et non détachées (grand réseau ; toujours 0 pour un hub).
   nombreDeStructures: number
-  // Régions et départements du hub, par ordre alphabétique (vide pour un grand réseau).
-  territoire: ReadonlyArray<string>
   type: TypeGroupement
 }>
 

@@ -35,6 +35,8 @@ describe('rechercher des structures à rattacher action', () => {
   })
 
   it.each([
+    // Comme l'ajout, refusé à l'administrateur (#2473, RG2).
+    { intention: 'à un administrateur', utilisateur: utilisateurReadModelFactory() },
     { intention: 'au gestionnaire d’un autre réseau', utilisateur: gestionnaireDuGroupement(22) },
     {
       intention: 'à un gestionnaire de département',

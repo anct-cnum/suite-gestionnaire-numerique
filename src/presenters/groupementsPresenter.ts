@@ -17,10 +17,12 @@ export function groupementsPresenter(readModel: GroupementsReadModel, parPage: n
     afficherLaPagination: readModel.total > parPage,
     groupements: readModel.groupements.map((groupement) => ({
       id: groupement.id,
-      lien: `/groupements/${groupement.id}`,
+      // Un hub n'a pas de fiche (#2473, RG3).
+      lien: groupement.type === 'grand_reseau' ? `/groupements/${groupement.id}` : null,
       nom: groupement.nom,
       nombreDeGestionnaires: formaterEnNombreFrancais(groupement.nombreDeGestionnaires),
       nombreDeStructures: formaterEnNombreFrancais(groupement.nombreDeStructures),
+      perimetre: perimetre(groupement),
       structureDeRattachement: structureDeRattachement(groupement),
       type: libellesType[groupement.type],
     })),
@@ -51,10 +53,9 @@ export function territoiresDUnHubPresenter(readModel: DepartementsParRegionReadM
   }
 }
 
+// Fiche d'un grand réseau, seul type de groupement à en avoir une (#2473, RG3).
 export function groupementPresenter(readModel: GroupementReadModel): GroupementViewModel {
   return {
-    estReseau: readModel.type === 'grand_reseau',
-    id: readModel.id,
     nom: readModel.nom,
     structuresDetachees: readModel.structures
       .filter((structure) => structure.detacheLe !== null)
@@ -62,7 +63,6 @@ export function groupementPresenter(readModel: GroupementReadModel): GroupementV
     structuresRattachees: readModel.structures
       .filter((structure) => structure.detacheLe === null)
       .map(structurePresenter),
-    territoire: territoire(readModel.territoire),
     type: libellesType[readModel.type],
   }
 }
@@ -95,8 +95,15 @@ function structureDeRattachement(groupement: GroupementDeLaListeReadModel): Stru
   }
 }
 
-function territoire(libelles: ReadonlyArray<string>): string {
-  return libelles.length === 0 ? 'Territoire non renseigné' : libelles.join(', ')
+// Colonne « Périmètre » (#2473, RG1) : le territoire d'un hub, ses régions puis ses départements avec leur code,
+// comme dans le drawer de création ; vide pour un grand réseau.
+function perimetre(groupement: GroupementDeLaListeReadModel): string {
+  if (groupement.type === 'grand_reseau') {
+    return ''
+  }
+  const { departements, regions } = groupement.territoire
+
+  return [...regions, ...departements.map(({ code, nom }) => `${code} · ${nom}`)].join(', ')
 }
 
 const libellesType: Readonly<Record<TypeGroupement, string>> = {
@@ -117,21 +124,20 @@ export type GroupementsViewModel = Readonly<{
 
 export type GroupementDeLaListeViewModel = Readonly<{
   id: number
-  lien: string
+  // Fiche du groupement ; null pour un hub, qui n'en a pas.
+  lien: null | string
   nom: string
   nombreDeGestionnaires: string
   nombreDeStructures: string
+  perimetre: string
   structureDeRattachement: StructureDeRattachementViewModel
   type: string
 }>
 
 export type GroupementViewModel = Readonly<{
-  estReseau: boolean
-  id: number
   nom: string
   structuresDetachees: ReadonlyArray<StructureDuReseauViewModel>
   structuresRattachees: ReadonlyArray<StructureDuReseauViewModel>
-  territoire: string
   type: string
 }>
 
