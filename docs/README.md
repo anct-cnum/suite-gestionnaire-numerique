@@ -58,6 +58,7 @@ docs/
 | [postes-conseiller-numerique.md](reference/postes-conseiller-numerique.md) ⚠️               | Écran des postes CN et vue `min.postes_conseiller_numerique_synthese` (le SQL cité ne correspond plus à la vue) |
 | [couche-anticorruption-statistiques.md](reference/couche-anticorruption-statistiques.md) ⚠️ | Couche d'anticorruption des statistiques coop (cite des tables supprimées)                                      |
 | [seo-vitrine.md](reference/vitrine/seo-vitrine.md)                                          | Métadonnées SEO du site vitrine                                                                                 |
+| [super-admin.md](reference/super-admin.md)                                                  | Ce qu'est un super admin : la capacité à changer de rôle, de territoire ou de structure, sans droit en plus     |
 
 ## Décisions
 
