@@ -27,16 +27,20 @@ export function presentAidantDetails(
       idCoopCarto: lieu.idCoopCarto,
       nom: lieu.nom,
     })),
-    structuresEmployeuses: [
-      {
-        adresse: readModel.structureEmployeuse.adresse,
-        contacts: readModel.structureEmployeuse.contacts,
-        departement: readModel.structureEmployeuse.departement || undefined,
-        nom: readModel.structureEmployeuse.nom,
-        region: readModel.structureEmployeuse.region || undefined,
-        siret: readModel.structureEmployeuse.siret || undefined,
-        type: readModel.structureEmployeuse.type,
-      },
-    ],
+    // Sans emploi en cours (ancien aidant), aucune structure employeuse.
+    structuresEmployeuses:
+      readModel.structureEmployeuseId === null
+        ? []
+        : [
+            {
+              adresse: readModel.structureEmployeuse.adresse,
+              contacts: readModel.structureEmployeuse.contacts,
+              departement: readModel.structureEmployeuse.departement || undefined,
+              nom: readModel.structureEmployeuse.nom,
+              region: readModel.structureEmployeuse.region || undefined,
+              siret: readModel.structureEmployeuse.siret || undefined,
+              type: readModel.structureEmployeuse.type,
+            },
+          ],
   }
 }
