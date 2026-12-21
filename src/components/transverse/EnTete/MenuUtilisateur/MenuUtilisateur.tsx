@@ -71,7 +71,8 @@ export default function MenuUtilisateur({ ariaControlsId }: Props): ReactElement
           <SpinnerSimple size="small" text="Changement de rôle..." />
         ) : (
           <>
-            {sessionUtilisateurViewModel.role.type === 'gestionnaire_departement' ? (
+            {sessionUtilisateurViewModel.role.type === 'gestionnaire_departement' &&
+            sessionUtilisateurViewModel.peutChangerDeRole ? (
               <SelecteurDepartement ariaControlsId={ariaControlsId} />
             ) : null}
             {sessionUtilisateurViewModel.role.type === 'gestionnaire_groupement' &&
