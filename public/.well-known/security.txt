@@ -5,3 +5,4 @@ Contact: mailto:security@incubateur.anct.gouv.fr
 Expires: 2027-12-01T00:00:00Z
 Preferred-Languages: fr, en
 Canonical: https://mon.inclusion-numerique.anct.gouv.fr/.well-known/security.txt
+Canonical: https://inclusion-numerique.anct.gouv.fr/.well-known/security.txt
