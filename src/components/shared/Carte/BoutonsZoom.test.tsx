@@ -8,7 +8,9 @@ import { renderComponent } from '@/components/testHelper'
 describe('boutons de zoom d’une carte', () => {
   it('affiche deux boutons DSFR nommés en français, avec une infobulle identique au nom', () => {
     // WHEN
-    renderComponent(<BoutonsZoom onDezoomer={vi.fn<() => void>()} onZoomer={vi.fn<() => void>()} />)
+    renderComponent(
+      <BoutonsZoom dezoomDesactive={false} onDezoomer={vi.fn<() => void>()} onZoomer={vi.fn<() => void>()} />
+    )
 
     // THEN
     const zoomer = screen.getByRole('button', { name: 'Zoomer' })
@@ -23,7 +25,9 @@ describe('boutons de zoom d’une carte', () => {
 
   it('les boutons restent atteignables au clavier : ni masqués aux aides techniques ni retirés de la tabulation', () => {
     // WHEN
-    renderComponent(<BoutonsZoom onDezoomer={vi.fn<() => void>()} onZoomer={vi.fn<() => void>()} />)
+    renderComponent(
+      <BoutonsZoom dezoomDesactive={false} onDezoomer={vi.fn<() => void>()} onZoomer={vi.fn<() => void>()} />
+    )
 
     // THEN (getByRole ignore les éléments masqués aux aides techniques)
     expect(screen.getByRole('button', { name: 'Zoomer' }).tabIndex).toBe(0)
@@ -34,7 +38,7 @@ describe('boutons de zoom d’une carte', () => {
     // GIVEN
     const onZoomer = vi.fn<() => void>()
     const onDezoomer = vi.fn<() => void>()
-    renderComponent(<BoutonsZoom onDezoomer={onDezoomer} onZoomer={onZoomer} />)
+    renderComponent(<BoutonsZoom dezoomDesactive={false} onDezoomer={onDezoomer} onZoomer={onZoomer} />)
 
     // WHEN
     await userEvent.click(screen.getByRole('button', { name: 'Zoomer' }))
@@ -48,7 +52,7 @@ describe('boutons de zoom d’une carte', () => {
     // GIVEN
     const onZoomer = vi.fn<() => void>()
     const onDezoomer = vi.fn<() => void>()
-    renderComponent(<BoutonsZoom onDezoomer={onDezoomer} onZoomer={onZoomer} />)
+    renderComponent(<BoutonsZoom dezoomDesactive={false} onDezoomer={onDezoomer} onZoomer={onZoomer} />)
 
     // WHEN
     await userEvent.tab()
@@ -58,5 +62,14 @@ describe('boutons de zoom d’une carte', () => {
     // THEN
     expect(onDezoomer).toHaveBeenCalledTimes(1)
     expect(onZoomer).not.toHaveBeenCalled()
+  })
+
+  it('quand la carte est au zoom minimal alors « Dézoomer » est désactivé et « Zoomer » reste actif', () => {
+    // WHEN
+    renderComponent(<BoutonsZoom dezoomDesactive onDezoomer={vi.fn<() => void>()} onZoomer={vi.fn<() => void>()} />)
+
+    // THEN
+    expect(screen.getByRole('button', { name: 'Dézoomer' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Zoomer' })).toBeEnabled()
   })
 })

@@ -27,6 +27,7 @@ export default function Carte({ fragilite, territoire }: Props): ReactElement {
   const popup = useRef<null | Popup>(null)
   const annule = useRef(false)
   const [carteCreee, setCarteCreee] = useState(false)
+  const [dezoomDesactive, setDezoomDesactive] = useState(true)
 
   function searchFeatures(): void {
     if (!map.current) {
@@ -253,12 +254,21 @@ export default function Carte({ fragilite, territoire }: Props): ReactElement {
       locale: LOCALE_CARTE_FR,
       maplibreLogo: false,
       maxZoom: 11,
-      minZoom: territoire.type === 'region' ? 5 : 6,
+      // Hors région, les communes colorées ne sont dans les tuiles qu'à partir du zoom 8 : en dessous, carte grise
+      minZoom: territoire.type === 'region' ? 5 : 8,
       scrollZoom: false,
       style: creerStyleVide(couleurFond),
     })
     decrireCanevas(map.current, nomAccessibleCarteFragilite(territoire))
     setCarteCreee(true)
+
+    // « Dézoomer » est désactivé dès que la carte est à son zoom minimal
+    function majBoutonDezoom(): void {
+      if (map.current) {
+        setDezoomDesactive(map.current.getZoom() <= map.current.getMinZoom())
+      }
+    }
+    map.current.on('zoomend', majBoutonDezoom)
 
     popup.current = new Popup({
       closeButton: false,
@@ -294,6 +304,7 @@ export default function Carte({ fragilite, territoire }: Props): ReactElement {
       })
 
       checkSourceLoaded()
+      majBoutonDezoom()
     })
 
     const layerSurvol = territoire.type === 'region' ? 'departement-layer' : 'communes-layer'
@@ -366,6 +377,7 @@ export default function Carte({ fragilite, territoire }: Props): ReactElement {
       >
         {carteCreee ? (
           <BoutonsZoom
+            dezoomDesactive={dezoomDesactive}
             onDezoomer={() => {
               map.current?.zoomOut()
             }}
