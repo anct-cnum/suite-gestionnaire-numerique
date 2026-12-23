@@ -2,15 +2,16 @@ import { Metadata } from 'next'
 import { ReactElement } from 'react'
 
 import departements from '../../../../../ressources/departements.json'
-import groupements from '../../../../../ressources/groupements.json'
 import regions from '../../../../../ressources/regions.json'
 import MesUtilisateurs from '@/components/MesUtilisateurs/MesUtilisateurs'
 import FilAriane from '@/components/vitrine/FilAriane/FilAriane'
 import { getSessionUtilisateurId } from '@/gateways/NextAuthAuthentificationGateway'
+import { PrismaGroupementsLoader } from '@/gateways/PrismaGroupementsLoader'
 import { PrismaUtilisateurLoader } from '@/gateways/PrismaUtilisateurLoader'
 import { mesUtilisateursPresenter, RolesAvecStructure } from '@/presenters/mesUtilisateursPresenter'
 import { isNullishOrEmpty } from '@/shared/lang'
 import { RechercherMesUtilisateurs } from '@/use-cases/queries/RechercherMesUtilisateurs'
+import { ListerLesGroupements } from '@/use-cases/queries/RecupererLesGroupements'
 
 export const metadata: Metadata = {
   title: 'Mes utilisateurs',
@@ -50,6 +51,8 @@ export default async function MesUtilisateursController({ searchParams }: Props)
     ...idStructure,
     prenomOuNomOuEmail,
   })
+
+  const groupements = await new ListerLesGroupements(new PrismaGroupementsLoader()).handle()
 
   const rolesAvecStructure: RolesAvecStructure = {
     'Gestionnaire département': {

@@ -12,11 +12,13 @@ import PiedDePage from '@/components/transverse/PiedDePage/PiedDePage'
 import EnTeteVitrine from '@/components/vitrine/EnTeteVitrine/EnTeteVitrine'
 import { Roles } from '@/domain/Role'
 import { getSession, getSessionUtilisateurId } from '@/gateways/NextAuthAuthentificationGateway'
+import { PrismaGroupementsLoader } from '@/gateways/PrismaGroupementsLoader'
 import { PrismaMembreLoader } from '@/gateways/PrismaMembreLoader'
 import { PrismaUtilisateurLoader } from '@/gateways/PrismaUtilisateurLoader'
 import { createSessionUtilisateurPresenter } from '@/presenters/sessionUtilisateurPresenter'
 import { estSiteVitrine } from '@/shared/estSiteVitrine'
 import config from '@/use-cases/config.json'
+import { ListerLesGroupements } from '@/use-cases/queries/RecupererLesGroupements'
 import { RecupererTerritoireUtilisateur } from '@/use-cases/queries/RecupererTerritoireUtilisateur'
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -59,9 +61,17 @@ async function NotFoundMin(): Promise<ReactElement> {
       const utilisateur = await new PrismaUtilisateurLoader().findById(await getSessionUtilisateurId())
       const territoire = await new RecupererTerritoireUtilisateur(new PrismaMembreLoader()).handle(utilisateur)
       const sessionUtilisateurViewModel = createSessionUtilisateurPresenter(utilisateur, territoire)
+      // Même règle que le layout connecté : la liste n'est lue que pour un super admin en gestionnaire de groupement.
+      const choisitSonGroupement =
+        sessionUtilisateurViewModel.peutChangerDeRole &&
+        sessionUtilisateurViewModel.role.type === 'gestionnaire_groupement'
+      const groupements = choisitSonGroupement
+        ? await new ListerLesGroupements(new PrismaGroupementsLoader()).handle()
+        : []
       return (
         <DateProvider>
           <ClientContext
+            groupements={groupements}
             roles={Roles}
             sessionUtilisateurViewModel={sessionUtilisateurViewModel}
             utilisateursParPage={config.utilisateursParPage}

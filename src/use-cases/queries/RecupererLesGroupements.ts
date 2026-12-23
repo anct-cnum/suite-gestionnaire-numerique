@@ -28,6 +28,32 @@ export class RecupererUnGroupement implements QueryHandler<Query, GroupementRead
   }
 }
 
+// Tous les groupements, y compris ceux créés depuis la page Groupements, pour les listes déroulantes (choix du
+// groupement d'un super admin, invitation d'un gestionnaire de groupement).
+export class ListerLesGroupements implements QueryHandler<ListeQuery, ListeDesGroupementsReadModel> {
+  readonly #loader: ListeDesGroupementsLoader
+
+  constructor(loader: ListeDesGroupementsLoader) {
+    this.#loader = loader
+  }
+
+  async handle(): Promise<ListeDesGroupementsReadModel> {
+    return this.#loader.listeDesGroupements()
+  }
+}
+
+export interface ListeDesGroupementsLoader {
+  listeDesGroupements(): Promise<ListeDesGroupementsReadModel>
+}
+
+// Triés par nom.
+export type ListeDesGroupementsReadModel = ReadonlyArray<
+  Readonly<{
+    id: number
+    nom: string
+  }>
+>
+
 export interface GroupementsLoader {
   groupement(id: number): Promise<GroupementReadModel | undefined>
   groupements(criteres: CriteresDeRecherche): Promise<GroupementsReadModel>
@@ -103,3 +129,5 @@ export type StructureDuReseauReadModel = Readonly<{
 type Query = Readonly<{
   id: number
 }>
+
+type ListeQuery = Readonly<Record<string, never>>

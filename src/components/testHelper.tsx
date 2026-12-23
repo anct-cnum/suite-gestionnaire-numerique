@@ -4,7 +4,6 @@ import { ToastContainer } from 'react-toastify'
 import { Mock, vi } from 'vitest'
 
 import departements from '../../ressources/departements.json'
-import groupements from '../../ressources/groupements.json'
 import regions from '../../ressources/regions.json'
 import { clientContext, ClientContextProviderValue } from '@/components/shared/ClientContext'
 import { gouvernanceContext } from '@/components/shared/GouvernanceContext'
@@ -43,6 +42,7 @@ export function renderComponent(
     definirUnCoPorteurAction: vi.fn(),
     detacherUneStructureDUnReseauAction: vi.fn(),
     fusionnerStructuresAction: vi.fn(),
+    groupements,
     inviterUnUtilisateurAction: vi.fn(),
     modifierAdresseStructureAction: vi.fn(),
     modifierContactReferentStructureAction: vi.fn(),
@@ -139,6 +139,12 @@ export async function structuresFetch(): Promise<Response> {
     ok: true,
   } as Response)
 }
+
+// Un hub et un grand réseau ; dans l'application, la liste vient de l'entrepot (main.groupement).
+const groupements = [
+  { id: 1, nom: 'Hinaura' },
+  { id: 21, nom: 'La Poste' },
+]
 
 export const rolesAvecStructure: RolesAvecStructure = {
   'Gestionnaire département': {
