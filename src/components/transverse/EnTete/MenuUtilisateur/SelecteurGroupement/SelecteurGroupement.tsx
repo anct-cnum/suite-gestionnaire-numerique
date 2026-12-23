@@ -2,12 +2,12 @@
 
 import { ReactElement, useContext } from 'react'
 
-import groupements from '../../../../../../ressources/groupements.json'
 import { clientContext } from '@/components/shared/ClientContext'
 import Select from '@/components/shared/Select/Select'
 
 export default function SelecteurGroupement({ ariaControlsId }: Props): ReactElement {
-  const { changerMonGroupementAction, pathname, router, sessionUtilisateurViewModel } = useContext(clientContext)
+  const { changerMonGroupementAction, groupements, pathname, router, sessionUtilisateurViewModel } =
+    useContext(clientContext)
 
   return (
     <Select

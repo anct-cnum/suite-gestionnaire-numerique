@@ -8,10 +8,12 @@ import {
   GroupementResumeReadModel,
   GroupementsLoader,
   GroupementsReadModel,
+  ListeDesGroupementsLoader,
+  ListeDesGroupementsReadModel,
   StructureDuReseauReadModel,
 } from '@/use-cases/queries/RecupererLesGroupements'
 
-export class PrismaGroupementsLoader implements GroupementsLoader {
+export class PrismaGroupementsLoader implements GroupementsLoader, ListeDesGroupementsLoader {
   async groupement(id: number): Promise<GroupementReadModel | undefined> {
     const resume = (await resumes(id)).at(0)
     if (resume === undefined) {
@@ -119,6 +121,13 @@ export class PrismaGroupementsLoader implements GroupementsLoader {
       nombreDeHubs: compteurs.nombre_de_hubs,
       total: compteurs.total,
     }
+  }
+
+  async listeDesGroupements(): Promise<ListeDesGroupementsReadModel> {
+    return prisma.groupementRecord.findMany({
+      orderBy: [{ nom: 'asc' }, { id: 'asc' }],
+      select: { id: true, nom: true },
+    })
   }
 }
 

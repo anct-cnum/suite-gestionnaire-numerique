@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { GroupementReadModel, GroupementsLoader, RecupererUnGroupement } from './RecupererLesGroupements'
+import {
+  GroupementReadModel,
+  GroupementsLoader,
+  ListeDesGroupementsLoader,
+  ListerLesGroupements,
+  RecupererUnGroupement,
+} from './RecupererLesGroupements'
 
 describe('récupérer la fiche d’un groupement', () => {
   it('la fiche d’un grand réseau est celle du groupement demandé', async () => {
@@ -30,6 +36,25 @@ describe('récupérer la fiche d’un groupement', () => {
 
     // THEN
     expect(readModel).toBeUndefined()
+  })
+})
+
+describe('lister les groupements', () => {
+  it('retourne tous les groupements du loader', async () => {
+    // GIVEN
+    const groupements = [
+      { id: 1, nom: 'Hinaura' },
+      { id: 32, nom: 'APF France handicap - HDF' },
+    ]
+    const loader: ListeDesGroupementsLoader = {
+      listeDesGroupements: async () => Promise.resolve(groupements),
+    }
+
+    // WHEN
+    const readModel = await new ListerLesGroupements(loader).handle()
+
+    // THEN
+    expect(readModel).toStrictEqual(groupements)
   })
 })
 

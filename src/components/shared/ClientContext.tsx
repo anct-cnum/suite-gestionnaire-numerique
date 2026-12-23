@@ -67,6 +67,7 @@ import { SessionUtilisateurViewModel } from '@/presenters/sessionUtilisateurPres
 
 export default function ClientContext({
   children,
+  groupements,
   roles,
   sessionUtilisateurViewModel,
   utilisateursParPage,
@@ -97,6 +98,7 @@ export default function ClientContext({
       definirUnCoPorteurAction,
       detacherUneStructureDUnReseauAction,
       fusionnerStructuresAction,
+      groupements,
       inviterUnUtilisateurAction,
       modifierAdresseStructureAction,
       modifierContactReferentStructureAction,
@@ -142,7 +144,7 @@ export default function ClientContext({
       transfererNotionsStructureAction,
       utilisateursParPage,
     }),
-    [pathname, roles, router, searchParams, sessionUtilisateurViewModel, utilisateursParPage]
+    [groupements, pathname, roles, router, searchParams, sessionUtilisateurViewModel, utilisateursParPage]
   )
 
   return <clientContext.Provider value={clientContextProviderValue}>{children}</clientContext.Provider>
@@ -171,6 +173,7 @@ export type ClientContextProviderValue = Readonly<{
   definirUnCoPorteurAction: typeof definirUnCoPorteurAction
   detacherUneStructureDUnReseauAction: typeof detacherUneStructureDUnReseauAction
   fusionnerStructuresAction: typeof fusionnerStructuresAction
+  groupements: Groupements
   inviterUnUtilisateurAction: typeof inviterUnUtilisateurAction
   modifierAdresseStructureAction: typeof modifierAdresseStructureAction
   modifierContactReferentStructureAction: typeof modifierContactReferentStructureAction
@@ -216,8 +219,12 @@ export type ClientContextProviderValue = Readonly<{
   transfererNotionsStructureAction: typeof transfererNotionsStructureAction
   utilisateursParPage: number
 }>
+// Groupements que le super admin peut choisir en gestionnaire de groupement ; vide pour les autres utilisateurs.
+type Groupements = ReadonlyArray<Readonly<{ id: number; nom: string }>>
+
 type Props = PropsWithChildren<
   Readonly<{
+    groupements: Groupements
     roles: ReadonlyArray<string>
     sessionUtilisateurViewModel: SessionUtilisateurViewModel
     utilisateursParPage: number

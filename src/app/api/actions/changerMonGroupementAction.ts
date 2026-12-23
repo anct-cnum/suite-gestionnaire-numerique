@@ -5,11 +5,12 @@ import { z } from 'zod'
 
 import { avecJournalisationMin } from './shared/journalisation'
 import prisma from '../../../../prisma/prismaClient'
-import groupements from '../../../../ressources/groupements.json'
 import { getSessionUtilisateurId } from '@/gateways/NextAuthAuthentificationGateway'
+import { PrismaGroupementsLoader } from '@/gateways/PrismaGroupementsLoader'
 import { PrismaUtilisateurRepository } from '@/gateways/PrismaUtilisateurRepository'
 import { ResultAsync } from '@/use-cases/CommandHandler'
 import { ChangerMonGroupement } from '@/use-cases/commands/ChangerMonGroupement'
+import { ListerLesGroupements } from '@/use-cases/queries/RecupererLesGroupements'
 
 export async function changerMonGroupementAction(actionParams: ActionParams): ResultAsync<ReadonlyArray<string>> {
   return avecJournalisationMin(
@@ -18,6 +19,12 @@ export async function changerMonGroupementAction(actionParams: ActionParams): Re
 
       if (validationResult.error) {
         return validationResult.error.issues.map(({ message }) => message)
+      }
+
+      // Le groupement choisi doit exister, y compris s'il vient d'être créé depuis la page Groupements.
+      const groupements = await new ListerLesGroupements(new PrismaGroupementsLoader()).handle()
+      if (!groupements.some(({ id }) => id === validationResult.data.nouvelIdGroupement)) {
+        return ['Le groupement n’est pas correct']
       }
 
       const message = await new ChangerMonGroupement(new PrismaUtilisateurRepository(prisma.utilisateurRecord)).handle({
@@ -38,11 +45,7 @@ type ActionParams = Readonly<{
   path: string
 }>
 
-const idsGroupements = groupements.map((groupement) => groupement.id)
-
 const validator = z.object({
-  nouvelIdGroupement: z
-    .number()
-    .refine((id) => idsGroupements.includes(id), { message: 'Le groupement n’est pas correct' }),
+  nouvelIdGroupement: z.number(),
   path: z.string().min(1, { message: 'Le chemin doit être renseigné' }),
 })

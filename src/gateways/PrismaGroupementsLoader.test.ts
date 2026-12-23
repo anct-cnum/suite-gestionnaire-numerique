@@ -174,6 +174,23 @@ describe('groupements loader', () => {
     // THEN
     expect(groupement).toBeUndefined()
   })
+
+  it('liste tous les groupements, hubs et grands réseaux, triés par nom', async () => {
+    // GIVEN
+    await creerUnGroupement({ id: 21, nom: 'La Poste', type: 'grand_reseau' })
+    await creerUnGroupement({ id: 1, nom: 'Hinaura', type: 'hub' })
+    await creerUnGroupement({ id: 32, nom: 'APF France handicap - HDF', type: 'grand_reseau' })
+
+    // WHEN
+    const groupements = await new PrismaGroupementsLoader().listeDesGroupements()
+
+    // THEN
+    expect(groupements).toStrictEqual([
+      { id: 32, nom: 'APF France handicap - HDF' },
+      { id: 1, nom: 'Hinaura' },
+      { id: 21, nom: 'La Poste' },
+    ])
+  })
 })
 
 async function creerTerritoires(): Promise<void> {
