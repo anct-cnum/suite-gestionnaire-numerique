@@ -60,7 +60,8 @@ export async function mettreAJourStructureLabelAction(actionParams: ActionParams
       adresse: entreprise.adresse,
       categorieJuridique: entreprise.categorieJuridiqueCode,
       // Certains loaders (RIDET, mock) formatent l'activité en « code - libellé » : on n'enregistre que le code NAF.
-      codeActivitePrincipale: entreprise.activitePrincipale.split(' - ')[0],
+      // Code absent à l'INSEE : null, le code déjà en base est conservé.
+      codeActivitePrincipale: entreprise.activitePrincipale?.split(' - ')[0] ?? null,
       denominationSirene: entreprise.denomination,
       siret: entreprise.identifiant,
       structureId,

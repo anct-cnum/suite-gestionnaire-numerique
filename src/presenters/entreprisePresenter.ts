@@ -4,8 +4,8 @@ import { EntrepriseReadModel } from '@/use-cases/queries/RechercherUneEntreprise
 
 export function entreprisePresenter(readModel: EntrepriseReadModel): EntrepriseViewModel {
   return {
-    activitePrincipale: readModel.activitePrincipale,
-    activitePrincipaleLibelle: readModel.activitePrincipaleLibelle ?? `Code NAF ${readModel.activitePrincipale}`,
+    activitePrincipale: readModel.activitePrincipale ?? NON_RENSEIGNE,
+    activitePrincipaleLibelle: readModel.activitePrincipaleLibelle ?? libelleParDefaut(readModel.activitePrincipale),
     adresse: readModel.adresse,
     categorieJuridiqueCode: readModel.categorieJuridiqueCode,
     categorieJuridiqueLibelle: readModel.categorieJuridiqueLibelle ?? `Code ${readModel.categorieJuridiqueCode}`,
@@ -17,4 +17,10 @@ export function entreprisePresenter(readModel: EntrepriseReadModel): EntrepriseV
     nomVoie: readModel.nomVoie,
     numeroVoie: readModel.numeroVoie,
   }
+}
+
+const NON_RENSEIGNE = '—'
+
+function libelleParDefaut(codeNaf: null | string): string {
+  return codeNaf === null ? NON_RENSEIGNE : `Code NAF ${codeNaf}`
 }

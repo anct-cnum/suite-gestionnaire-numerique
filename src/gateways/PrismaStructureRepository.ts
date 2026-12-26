@@ -187,7 +187,8 @@ export class PrismaStructureRepository
       data: {
         adresse_id: adresseId,
         categorie_juridique: donneesLegales.categorieJuridique,
-        code_activite_principale: donneesLegales.codeActivitePrincipale,
+        // Code absent à l'INSEE (null) : undefined laisse le code déjà en base intact.
+        code_activite_principale: donneesLegales.codeActivitePrincipale ?? undefined,
         denomination_sirene: donneesLegales.denominationSirene,
         edited_by: 'min',
         etat_administratif: ETAT_ADMINISTRATIF_CANONIQUE,

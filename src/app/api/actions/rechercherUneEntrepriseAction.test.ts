@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { rechercherUneEntrepriseAction } from './rechercherUneEntrepriseAction'
 import * as lectureStructure from './shared/peutLireLaStructure'
+import prisma from '../../../../prisma/prismaClient'
 import * as ssoGateway from '@/gateways/NextAuthAuthentificationGateway'
 import { PrismaStructureLoader } from '@/gateways/PrismaStructureLoader'
 import { EntrepriseReadModel, RechercherUneEntreprise } from '@/use-cases/queries/RechercherUneEntreprise'
@@ -99,6 +100,76 @@ describe('rechercher une entreprise action', () => {
     // THEN
     expect(resultat).toStrictEqual(entrepriseViewModel)
     expect(peutLire).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { activitePrincipaleLibelle: undefined, intention: 'sans libellé' },
+    { activitePrincipaleLibelle: '', intention: 'avec un libellé vide' },
+  ])(
+    'étant donné une entreprise $intention, quand l’utilisateur recherche son SIRET, alors le libellé de son code NAF 2025 est lu dans la nomenclature',
+    async ({ activitePrincipaleLibelle }) => {
+      // GIVEN
+      vi.spyOn(ssoGateway, 'getSessionUtilisateurId').mockResolvedValueOnce(1)
+      vi.spyOn(RechercherUneEntreprise.prototype, 'handle').mockResolvedValueOnce({
+        ...entreprise,
+        activitePrincipale: '84.11Y',
+        activitePrincipaleLibelle,
+      })
+      vi.spyOn(PrismaStructureLoader.prototype, 'contactsExistantsParSiret').mockResolvedValueOnce(null)
+      const rechercheLibelle = vi.spyOn(prisma.naf, 'findUnique').mockResolvedValueOnce({
+        code: '84.11Y',
+        created_at: null,
+        id: 1,
+        intitule_court: 'Activités d’administration publique générale',
+        intitule_long: 'Activités d’administration publique générale',
+        updated_at: null,
+      })
+
+      // WHEN
+      const resultat = await rechercherUneEntrepriseAction({ siret: '13002603200016' })
+
+      // THEN
+      expect(rechercheLibelle).toHaveBeenCalledWith({ where: { code: '84.11Y' } })
+      expect(resultat).toStrictEqual({
+        ...entrepriseViewModel,
+        activitePrincipale: '84.11Y',
+        activitePrincipaleLibelle: 'Activités d’administration publique générale',
+      })
+    }
+  )
+
+  it('étant donné une entreprise dont le libellé d’activité est déjà fourni, quand l’utilisateur recherche son SIRET, alors la nomenclature n’est pas consultée', async () => {
+    // GIVEN
+    vi.spyOn(ssoGateway, 'getSessionUtilisateurId').mockResolvedValueOnce(1)
+    vi.spyOn(RechercherUneEntreprise.prototype, 'handle').mockResolvedValueOnce(entreprise)
+    vi.spyOn(PrismaStructureLoader.prototype, 'contactsExistantsParSiret').mockResolvedValueOnce(null)
+    const rechercheLibelle = vi.spyOn(prisma.naf, 'findUnique')
+
+    // WHEN
+    const resultat = await rechercherUneEntrepriseAction({ siret: '13002603200016' })
+
+    // THEN
+    expect(resultat).toStrictEqual(entrepriseViewModel)
+    expect(rechercheLibelle).not.toHaveBeenCalled()
+  })
+
+  it('étant donné une entreprise sans code d’activité à l’INSEE, quand l’utilisateur recherche son SIRET, alors l’activité est affichée comme non renseignée sans chercher de libellé', async () => {
+    // GIVEN
+    vi.spyOn(ssoGateway, 'getSessionUtilisateurId').mockResolvedValueOnce(1)
+    vi.spyOn(RechercherUneEntreprise.prototype, 'handle').mockResolvedValueOnce({
+      ...entreprise,
+      activitePrincipale: null,
+      activitePrincipaleLibelle: undefined,
+    })
+    vi.spyOn(PrismaStructureLoader.prototype, 'contactsExistantsParSiret').mockResolvedValueOnce(null)
+    const rechercheLibelle = vi.spyOn(prisma.naf, 'findUnique')
+
+    // WHEN
+    const resultat = await rechercherUneEntrepriseAction({ siret: '13002603200016' })
+
+    // THEN
+    expect(resultat).toStrictEqual({ ...entrepriseViewModel, activitePrincipale: '—', activitePrincipaleLibelle: '—' })
+    expect(rechercheLibelle).not.toHaveBeenCalled()
   })
 })
 

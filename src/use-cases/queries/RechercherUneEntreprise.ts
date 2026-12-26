@@ -17,7 +17,7 @@ export interface SireneLoader {
 }
 
 export type EntrepriseReadModel = Readonly<{
-  activitePrincipale: string
+  activitePrincipale: null | string
   activitePrincipaleLibelle?: string
   adresse: string
   categorieJuridiqueCode: string

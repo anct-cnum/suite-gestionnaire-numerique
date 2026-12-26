@@ -145,7 +145,7 @@ export class ApiSireneLoader implements SireneLoader {
     const nomVoie = nomVoieElements.join(' ')
 
     return {
-      activitePrincipale: uniteLegale.activitePrincipaleUniteLegale,
+      activitePrincipale: uniteLegale.activitePrincipaleUniteLegale ?? null,
       adresse: adresseComplete,
       categorieJuridiqueCode: uniteLegale.categorieJuridiqueUniteLegale,
       codeInsee: adresseEtab.codeCommuneEtablissement ?? '',
@@ -205,7 +205,8 @@ type SireneEtablissement = Readonly<{
 }>
 
 type SireneUniteLegale = Readonly<{
-  activitePrincipaleUniteLegale: string
+  // Depuis le 05/01/2027, code NAF 2025 pour les unités actives (même format NN.NNL). Peut manquer.
+  activitePrincipaleUniteLegale?: null | string
   categorieJuridiqueUniteLegale: string
   denominationUniteLegale: null | string
   etatAdministratifUniteLegale: string

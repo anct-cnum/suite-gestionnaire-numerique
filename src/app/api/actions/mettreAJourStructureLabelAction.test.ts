@@ -50,6 +50,39 @@ describe('mettre à jour la structure depuis le parcours label action', () => {
     expect(messages).toStrictEqual(['OK'])
   })
 
+  it('met à jour la structure sans code d’activité quand l’INSEE n’en fournit pas', async () => {
+    // GIVEN
+    stubGestionnaireBetaTesteur()
+    vi.spyOn(PrismaEligibiliteLabelConumLoader.prototype, 'estEligible').mockResolvedValueOnce(true)
+    vi.spyOn(RechercherUneEntreprise.prototype, 'handle').mockResolvedValueOnce({
+      activitePrincipale: null,
+      adresse: '172 B RTE DE LYON, 42300 ROANNE',
+      categorieJuridiqueCode: '9220',
+      codeInsee: '42187',
+      codePostal: '42300',
+      commune: 'ROANNE',
+      denomination: 'Emmaus Connect',
+      identifiant: '79227291600034',
+      nomVoie: 'RTE DE LYON',
+      numeroVoie: '172',
+    })
+    vi.spyOn(MettreAJourStructureDepuisEntreprise.prototype, 'handle').mockResolvedValueOnce('OK')
+    vi.spyOn(nextCache, 'revalidatePath').mockImplementationOnce(() => undefined)
+
+    // WHEN
+    const messages = await mettreAJourStructureLabelAction({
+      path: '/label',
+      siret: '79227291600034',
+      structureId: 978,
+    })
+
+    // THEN
+    expect(MettreAJourStructureDepuisEntreprise.prototype.handle).toHaveBeenCalledWith(
+      expect.objectContaining({ codeActivitePrincipale: null })
+    )
+    expect(messages).toStrictEqual(['OK'])
+  })
+
   it('renvoie une erreur de validation quand le siret est invalide', async () => {
     // WHEN
     const messages = await mettreAJourStructureLabelAction({
