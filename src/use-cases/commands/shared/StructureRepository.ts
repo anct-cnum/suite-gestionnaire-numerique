@@ -78,7 +78,7 @@ export interface MettreAJourStructureDepuisEntrepriseRepository {
 
 export type DonneesLegalesEntreprise = Readonly<{
   categorieJuridique: string
-  codeActivitePrincipale: string
+  codeActivitePrincipale: null | string
   denominationSirene: string
   siret: string
 }>

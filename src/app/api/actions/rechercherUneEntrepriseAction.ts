@@ -91,7 +91,10 @@ async function enrichirEntrepriseAvecCategorieJuridique(entreprise: EntrepriseRe
 }
 
 async function enrichirEntrepriseAvecActivitePrincipale(entreprise: EntrepriseReadModel): Promise<EntrepriseReadModel> {
-  if (entreprise.activitePrincipaleLibelle !== undefined && entreprise.activitePrincipaleLibelle !== '') {
+  if (
+    entreprise.activitePrincipale === null ||
+    (entreprise.activitePrincipaleLibelle !== undefined && entreprise.activitePrincipaleLibelle !== '')
+  ) {
     return entreprise
   }
 

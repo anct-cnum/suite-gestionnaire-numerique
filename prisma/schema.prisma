@@ -1186,7 +1186,7 @@ model subvention {
 model naf {
   id             Int       @id @default(autoincrement())
   code           String    @unique(map: "naf_ukey") @db.VarChar(6)
-  intitule_long  String    @db.VarChar(150)
+  intitule_long  String    @db.VarChar(200)
   intitule_court String    @db.VarChar(65)
   created_at     DateTime? @default(now()) @db.Timestamp(6)
   updated_at     DateTime? @db.Timestamp(6)

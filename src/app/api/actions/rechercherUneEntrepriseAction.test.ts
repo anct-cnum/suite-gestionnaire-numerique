@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { rechercherUneEntrepriseAction } from './rechercherUneEntrepriseAction'
 import * as lectureStructure from './shared/peutLireLaStructure'
+import prisma from '../../../../prisma/prismaClient'
 import * as ssoGateway from '@/gateways/NextAuthAuthentificationGateway'
 import { PrismaStructureLoader } from '@/gateways/PrismaStructureLoader'
 import { EntrepriseReadModel, RechercherUneEntreprise } from '@/use-cases/queries/RechercherUneEntreprise'
@@ -99,6 +100,25 @@ describe('rechercher une entreprise action', () => {
     // THEN
     expect(resultat).toStrictEqual(entrepriseViewModel)
     expect(peutLire).not.toHaveBeenCalled()
+  })
+
+  it('étant donné une entreprise sans code d’activité à l’INSEE, quand l’utilisateur recherche son SIRET, alors l’activité est affichée comme non renseignée sans chercher de libellé', async () => {
+    // GIVEN
+    vi.spyOn(ssoGateway, 'getSessionUtilisateurId').mockResolvedValueOnce(1)
+    vi.spyOn(RechercherUneEntreprise.prototype, 'handle').mockResolvedValueOnce({
+      ...entreprise,
+      activitePrincipale: null,
+      activitePrincipaleLibelle: undefined,
+    })
+    vi.spyOn(PrismaStructureLoader.prototype, 'contactsExistantsParSiret').mockResolvedValueOnce(null)
+    const rechercheLibelle = vi.spyOn(prisma.naf, 'findUnique')
+
+    // WHEN
+    const resultat = await rechercherUneEntrepriseAction({ siret: '13002603200016' })
+
+    // THEN
+    expect(resultat).toStrictEqual({ ...entrepriseViewModel, activitePrincipale: '—', activitePrincipaleLibelle: '—' })
+    expect(rechercheLibelle).not.toHaveBeenCalled()
   })
 })
 

@@ -45,6 +45,29 @@ describe('canonisation de structure (repository Prisma)', () => {
     await expect(dernierAuditReussi()).resolves.toMatchObject({ moved_identifiers: { source: 'insee' } })
   })
 
+  it('conserve le code d’activité en base quand l’INSEE n’en fournit pas', async () => {
+    // GIVEN
+    await seedCategorie()
+    await creerUneStructure({
+      code_activite_principale: '99.99Z',
+      denomination_antenne: 'Antenne à canoniser',
+      id: ANTENNE,
+      nom: 'Ancienne dénomination',
+      siret: SIRET,
+    })
+
+    // WHEN
+    const result = await new PrismaStructureCanonisationRepository().canoniser(
+      canonisation({ entreprise: { ...entrepriseInsee, activitePrincipale: null } })
+    )
+
+    // THEN
+    expect(result).toBe('OK')
+    const structure = await lire(ANTENNE)
+    expect(structure?.code_activite_principale).toBe('99.99Z')
+    expect(structure?.denomination_sirene).toBe('AGENCE NATIONALE DE LA COHESION DES TERRITOIRES')
+  })
+
   it('canonise sans re-pointer l’adresse quand le géocodage n’a rien rendu', async () => {
     // GIVEN
     await seedCategorie()

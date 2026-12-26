@@ -78,7 +78,8 @@ export class PrismaStructureCanonisationRepository implements CanoniserStructure
     // Image INSEE : la canonique reflète la source faisant autorité. Timestamps posés en SQL
     // (CURRENT_DATE / now()) — new Date() est interdit hors src/app. Adresse best-effort : conservée
     // telle quelle (COALESCE) si le géocodage BAN n'a rien rendu. L'API INSEE ne renvoie que les
-    // établissements actifs, d'où le libellé d'état canonique (convention dataspace).
+    // établissements actifs, d'où le libellé d'état canonique (convention dataspace). Code d'activité
+    // absent à l'INSEE : le code déjà en base est conservé (COALESCE), comme côté dataspace.
     await journaliserUpdateBrut(
       tx,
       'main.structure_administrative',
@@ -88,7 +89,7 @@ export class PrismaStructureCanonisationRepository implements CanoniserStructure
           denomination_antenne = NULL,
           denomination_sirene = ${entreprise.denomination},
           etat_administratif = ${ETAT_ADMINISTRATIF_CANONIQUE},
-          code_activite_principale = ${entreprise.activitePrincipale},
+          code_activite_principale = COALESCE(${entreprise.activitePrincipale}::varchar, code_activite_principale),
           categorie_juridique = ${entreprise.categorieJuridiqueCode},
           adresse_id = COALESCE(${adresseId}::int, adresse_id),
           last_sirene_enrich_at = CURRENT_DATE,

@@ -136,6 +136,45 @@ describe('prisma structure repository', () => {
     })
   })
 
+  describe('mettre à jour depuis les données officielles de l’entreprise', () => {
+    it.each([
+      {
+        attendu: '84.11Y',
+        codeActivitePrincipale: '84.11Y',
+        intention: 'remplace le code d’activité par celui de l’INSEE',
+      },
+      {
+        attendu: '88.99B',
+        codeActivitePrincipale: null,
+        intention: 'conserve le code d’activité quand l’INSEE n’en fournit pas',
+      },
+    ])('$intention', async ({ attendu, codeActivitePrincipale }) => {
+      // GIVEN (une seule requête : un upsert Prisma ouvrirait sa propre transaction et validerait celle du test)
+      await prisma.$executeRaw`
+        INSERT INTO reference.categories_juridiques (code, niveau, nom) VALUES ('9220', 3, 'Catégorie de test')
+        ON CONFLICT (code) DO NOTHING
+      `
+      await creerUneStructure({ code_activite_principale: '88.99B', id: 978 })
+
+      // WHEN
+      await new PrismaStructureRepository().mettreAJourDepuisEntreprise(
+        978,
+        {
+          categorieJuridique: '9220',
+          codeActivitePrincipale,
+          denominationSirene: 'Emmaus Connect',
+          siret: '79227291600034',
+        },
+        adresseARattacher()
+      )
+
+      // THEN
+      const structure = await prisma.main_structure_administrative.findUnique({ where: { id: 978 } })
+      expect(structure?.code_activite_principale).toBe(attendu)
+      expect(structure?.denomination_sirene).toBe('Emmaus Connect')
+    })
+  })
+
   describe('contacts d’une structure (écritures bornées par le rattachement contact ↔ structure)', () => {
     it('modifie un contact rattaché à la structure indiquée', async () => {
       // GIVEN

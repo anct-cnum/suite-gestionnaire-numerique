@@ -61,7 +61,7 @@ export type Failure = 'adresseIntrouvable' | 'structureIntrouvable'
 type Command = Readonly<{
   adresse: string
   categorieJuridique: string
-  codeActivitePrincipale: string
+  codeActivitePrincipale: null | string
   denominationSirene: string
   siret: string
   structureId: number
