@@ -295,7 +295,9 @@ export class PrismaRapportRegionLoader {
         fdr.id AS fdr_id,
         fdr.nom AS fdr_nom,
         COALESCE(porteur_st.denomination_antenne, porteur_st.denomination_sirene) AS porteur_nom,
-        porteur_mb.type AS porteur_type,
+        -- Type du porteur = libellé INSEE de la catégorie juridique de sa structure (#2179) :
+        -- min.membre.type, typologie saisie, a été supprimée par V191 dataspace (#2491).
+        porteur_cj.nom AS porteur_type,
         ef.libelle AS enveloppe_libelle,
         CASE WHEN ds.statut = 'acceptee' THEN ds.subvention_demandee ELSE 0 END AS subvention_demandee,
         array_to_json(array_agg(DISTINCT COALESCE(benef_st.denomination_antenne, benef_st.denomination_sirene)) FILTER (WHERE COALESCE(benef_st.denomination_antenne, benef_st.denomination_sirene) IS NOT NULL)) AS beneficiaires,
@@ -308,11 +310,12 @@ export class PrismaRapportRegionLoader {
       JOIN min.enveloppe_financement ef ON ef.id = ds.enveloppe_financement_id
       LEFT JOIN min.membre porteur_mb ON porteur_mb.id = fdr.porteur_id
       LEFT JOIN main.structure_administrative porteur_st ON porteur_st.id = porteur_mb.structure_id
+      LEFT JOIN reference.categories_juridiques porteur_cj ON porteur_cj.code = porteur_st.categorie_juridique
       LEFT JOIN min.beneficiaire_subvention bs ON bs.demande_de_subvention_id = ds.id
       LEFT JOIN min.membre benef_mb ON benef_mb.id = bs.membre_id
       LEFT JOIN main.structure_administrative benef_st ON benef_st.id = benef_mb.structure_id
       WHERE ${filtre}
-      GROUP BY d.code, d.nom, fdr.id, fdr.nom, COALESCE(porteur_st.denomination_antenne, porteur_st.denomination_sirene), porteur_mb.type,
+      GROUP BY d.code, d.nom, fdr.id, fdr.nom, COALESCE(porteur_st.denomination_antenne, porteur_st.denomination_sirene), porteur_cj.nom,
         ef.libelle, ds.subvention_demandee, ds.statut, act.besoins
       ORDER BY d.code, fdr.id, ef.libelle
     `
