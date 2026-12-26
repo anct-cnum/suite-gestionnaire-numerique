@@ -573,42 +573,6 @@ model zonage {
   @@schema("admin")
 }
 
-// #1805 (Flyway V144 dataspace) : plus une table repliquee par l'ETL mais une
-// VUE sur coop.activites (temps reel, suppressions exclues). La colonne
-// technique id, les FK, index et defaults ont disparu avec la table ;
-// lieu_id / personne_id restent resolus par la vue (lieu_inclusion.
-// structure_coop_id, coop.mediateurs.user_id -> personne.coop_id — NULL si
-// mediateur sans echo entrepot). Lue uniquement en $queryRaw cote MIN.
-view activites_coop {
-  coop_id                             String    @unique @db.Uuid
-  lieu_id                             Int?
-  personne_id                         Int?
-  type                                String
-  date                                DateTime  @db.Date
-  duree                               Int
-  lieu_code_insee                     String?
-  type_lieu                           String
-  autonomie                           String?
-  structure_de_redirection            String?
-  oriente_vers_structure              Boolean?
-  precisions_demarche                 String?
-  degre_de_finalisation_demarche      String?   @db.VarChar(50)
-  titre_atelier                       String?
-  niveau_atelier                      String?
-  accompagnements                     Int
-  thematiques                         String[]
-  materiels                           String[]
-  thematiques_demarche_administrative String[]
-  created_at                          DateTime? @db.Timestamp(6)
-  updated_at                          DateTime? @db.Timestamp(6)
-  periode                             DateTime? @db.Date
-  created_at_coop                     DateTime? @db.Timestamp(6)
-  updated_at_coop                     DateTime? @db.Timestamp(6)
-  beneficiaires                       Json?
-
-  @@schema("main")
-}
-
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model adresse {
   id                         Int                             @id @default(autoincrement())
@@ -1069,7 +1033,7 @@ model main_lieu_inclusion {
   updated_at_coop                     DateTime?                            @db.Timestamp(6)
   updated_at_min                      DateTime?                            @db.Timestamp(6)
   // Colonne GENERATED ALWAYS AS ... STORED en base ; dbgenerated est la seule
-  // representation Prisma qui n'induit pas de faux diff (cf. activites_coop.periode)
+  // representation Prisma qui n'induit pas de faux diff
   updated_at                          DateTime?                            @default(dbgenerated("GREATEST(updated_at_carto, updated_at_coop, updated_at_min)")) @db.Timestamp(6)
   structure_coop_id                   String?                              @unique(map: "lieu_inclusion_structure_coop_id_ukey") @db.Uuid
   complement_adresse                  String?
