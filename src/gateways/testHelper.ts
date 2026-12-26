@@ -569,19 +569,82 @@ export function actionRecordFactory(
   }
 }
 
-// main.activites_coop est une vue dataspace sur coop.activites (#1808) : les migrations Prisma ne la
-// créent pas, une base de test neuve ne l'a donc pas. On en matérialise les colonnes lues par les
-// loaders, dans la transaction du test (retirée au ROLLBACK) ; sans effet si la relation existe déjà.
-export async function materialiserActivitesCoop(): Promise<void> {
-  await prisma.$executeRaw`CREATE TABLE IF NOT EXISTS main.activites_coop (
-    personne_id integer,
-    lieu_id integer,
-    lieu_code_insee varchar(5),
-    type varchar(100) NOT NULL,
-    date date NOT NULL,
-    duree integer NOT NULL,
-    type_lieu varchar(100) NOT NULL
+// Enum coop.thematique (schéma de l'appli Coop, hors migrations Prisma), valeurs réelles en snake_case.
+// Partagé par les fichiers de tests qui matérialisent coop.activites, pour que la colonne thematiques
+// ait la même forme quel que soit le fichier qui crée la table en premier.
+export async function creerLeTypeThematiqueCoop(): Promise<void> {
+  await prisma.$executeRaw`CREATE SCHEMA IF NOT EXISTS coop`
+  await prisma.$executeRaw`DO $$ BEGIN
+    CREATE TYPE coop.thematique AS ENUM (
+      'diagnostic_numerique', 'prendre_en_main_du_materiel', 'maintenance_de_materiel',
+      'gere_ses_contenus_numeriques', 'navigation_sur_internet', 'email', 'bureautique', 'reseaux_sociaux',
+      'sante', 'banque_et_achats_en_ligne', 'entrepreneuriat', 'insertion_professionnelle', 'securite_numerique',
+      'parentalite', 'scolarite_et_numerique', 'creer_avec_le_numerique', 'culture_numerique',
+      'intelligence_artificielle', 'aide_aux_demarches_administratives', 'papiers_elections_citoyennete',
+      'famille_scolarite', 'social_sante', 'travail_formation', 'logement', 'transports_mobilite',
+      'argent_impots', 'justice', 'etrangers_europe', 'loisirs_sports_culture', 'associations'
+    );
+  EXCEPTION WHEN duplicate_object THEN NULL; END $$`
+}
+
+// coop.activites (schéma de l'appli Coop, hors migrations Prisma) : on matérialise les colonnes lues
+// par les loaders d'activités. D'autres fichiers de tests matérialisent la même table
+// (PrismaStatistiquesCoopLoader, PrismaTagsCoopLoader, PrismaDonneesStructureLoader) : même forme
+// (id uuid), colonnes complétées par ALTER quel que soit l'ordre. À appeler hors transaction (la table
+// persiste entre fichiers), sous le verrou consultatif 420001.
+export async function materialiserLesActivitesCoop(): Promise<void> {
+  await creerLeTypeThematiqueCoop()
+  await prisma.$executeRaw`CREATE TABLE IF NOT EXISTS coop.activites (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    date date,
+    suppression timestamp,
+    accompagnements_count integer,
+    structure_employeuse_id uuid
   )`
+  await prisma.$executeRaw`ALTER TABLE coop.activites
+    ADD COLUMN IF NOT EXISTS structure_id uuid,
+    ADD COLUMN IF NOT EXISTS lieu_code_insee text,
+    ADD COLUMN IF NOT EXISTS thematiques coop.thematique[],
+    ADD COLUMN IF NOT EXISTS structure_employeuse_main_id integer`
+}
+
+// Activité coop non supprimée par défaut, dans la transaction du test.
+export async function creerUneActiviteCoop(
+  activite: Readonly<{
+    accompagnements?: number
+    lieuCodeInsee?: string
+    lieuCoopId?: string
+    structureEmployeuseId: number
+    supprimee?: boolean
+    thematiques?: ReadonlyArray<string>
+  }>
+): Promise<void> {
+  await prisma.$executeRaw`
+    INSERT INTO coop.activites
+      (date, accompagnements_count, lieu_code_insee, structure_id, structure_employeuse_main_id, thematiques, suppression)
+    VALUES (
+      '2026-01-15',
+      ${activite.accompagnements ?? 1},
+      ${activite.lieuCodeInsee ?? null},
+      ${activite.lieuCoopId ?? null}::uuid,
+      ${activite.structureEmployeuseId},
+      ${[...(activite.thematiques ?? [])]}::text[]::coop.thematique[],
+      ${activite.supprimee === true ? Prisma.sql`'2026-02-01'::timestamp` : Prisma.sql`NULL`}
+    )
+  `
+}
+
+// Lieu d'inclusion connu de la Coop (structure_coop_id déterministe, dérivé de l'id), adresse dans la
+// commune donnée. Retourne l'identifiant coop du lieu, à porter par coop.activites.structure_id.
+export async function creerUnLieuCoop(lieuId: number, codeInsee: string): Promise<string> {
+  const adresse = await prisma.adresse.create({
+    data: { code_insee: codeInsee, code_postal: '00000', nom_commune: 'Commune', nom_voie: `Voie ${lieuId}` },
+  })
+  const lieuCoopId = `00000000-0000-4000-8000-${String(lieuId).padStart(12, '0')}`
+  await prisma.main_lieu_inclusion.create({
+    data: { adresse_id: adresse.id, id: lieuId, nom: `Lieu ${lieuId}`, structure_coop_id: lieuCoopId },
+  })
+  return lieuCoopId
 }
 
 // Simule le schéma coop post-bascule ADR-002 (colonnes int dual-write) : tables minimales sans FK

@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { PrismaStatistiquesCoopLoader } from './PrismaStatistiquesCoopLoader'
+import { creerLeTypeThematiqueCoop } from './testHelper'
 import { Prisma } from '../../prisma/generated/client'
 import prisma from '../../prisma/prismaClient'
 
@@ -12,18 +13,7 @@ describe('statistiques coop loader', () => {
     // unique du worker, connection_limit=1) : le DROP SCHEMA du test de repointage ne doit pas
     // s'exécuter pendant qu'un autre fichier utilise ces tables.
     await prisma.$queryRaw`SELECT pg_advisory_lock(420001)::text`
-    await prisma.$executeRaw`CREATE SCHEMA IF NOT EXISTS coop`
-    await prisma.$executeRaw`DO $$ BEGIN
-      CREATE TYPE coop.thematique AS ENUM (
-        'diagnostic_numerique', 'prendre_en_main_du_materiel', 'maintenance_de_materiel',
-        'gere_ses_contenus_numeriques', 'navigation_sur_internet', 'email', 'bureautique', 'reseaux_sociaux',
-        'sante', 'banque_et_achats_en_ligne', 'entrepreneuriat', 'insertion_professionnelle', 'securite_numerique',
-        'parentalite', 'scolarite_et_numerique', 'creer_avec_le_numerique', 'culture_numerique',
-        'intelligence_artificielle', 'aide_aux_demarches_administratives', 'papiers_elections_citoyennete',
-        'famille_scolarite', 'social_sante', 'travail_formation', 'logement', 'transports_mobilite',
-        'argent_impots', 'justice', 'etrangers_europe', 'loisirs_sports_culture', 'associations'
-      );
-    EXCEPTION WHEN duplicate_object THEN NULL; END $$`
+    await creerLeTypeThematiqueCoop()
     // La table peut préexister avec moins de colonnes (créée par un autre test) : on complète par ALTER.
     await prisma.$executeRaw`CREATE TABLE IF NOT EXISTS coop.activites (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

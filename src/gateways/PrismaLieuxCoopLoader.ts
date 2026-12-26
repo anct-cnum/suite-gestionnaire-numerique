@@ -11,19 +11,23 @@ export type LieuCoopOption = Readonly<{
 }>
 
 // Refonte 2026 : "lieux coop" = main.lieu_inclusion (et plus main.structure
-// legacy). activites_coop a ete repointe sur lieu_id (V084 dataspace).
+// legacy). Un lieu coop est un lieu ayant au moins une activite coop non
+// supprimee (coop.activites.structure_id = lieu_inclusion.structure_coop_id).
 // Pour le scope "structure", scopeFiltre.id refere a une SA.id : meme
 // perimetre que la liste des lieux (conditionLieuDesStructures), un lieu
 // quitte par la structure reste filtrable.
 export class PrismaLieuxCoopLoader {
   async rechercher(recherche: string, scopeFiltre: ScopeFiltre): Promise<ReadonlyArray<LieuCoopOption>> {
     const rows = await prisma.$queryRaw<ReadonlyArray<LieuRow>>`
-      SELECT DISTINCT l.id, l.nom, ad.code_postal, ad.nom_commune
+      SELECT l.id, l.nom, ad.code_postal, ad.nom_commune
       FROM main.lieu_inclusion l
-      JOIN main.activites_coop a ON a.lieu_id = l.id
       LEFT JOIN main.adresse ad ON ad.id = l.adresse_id
       WHERE l.nom IS NOT NULL
         AND l.nom ILIKE '%' || ${recherche} || '%'
+        AND EXISTS (
+          SELECT 1 FROM coop.activites a
+          WHERE a.structure_id = l.structure_coop_id AND a.suppression IS NULL
+        )
         AND ${conditionLieuDansLeScope(scopeFiltre)}
       ORDER BY l.nom
       LIMIT 20

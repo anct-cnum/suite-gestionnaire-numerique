@@ -13,9 +13,10 @@ export class PrismaCommunesCoopLoader {
   async rechercher(recherche: string, scopeFiltre: ScopeFiltre): Promise<ReadonlyArray<CommuneOption>> {
     const rows = await prisma.$queryRaw<ReadonlyArray<CommuneRow>>`
       SELECT DISTINCT ON (a.lieu_code_insee) a.lieu_code_insee AS code_insee, ad.nom_commune, ad.code_postal
-      FROM main.activites_coop a
+      FROM coop.activites a
       LEFT JOIN main.adresse ad ON ad.code_insee = a.lieu_code_insee
-      WHERE a.lieu_code_insee IS NOT NULL
+      WHERE a.suppression IS NULL
+        AND a.lieu_code_insee IS NOT NULL
         AND ad.nom_commune IS NOT NULL
         AND ad.nom_commune ILIKE '%' || ${recherche} || '%'
         AND ${conditionActiviteDansLeScope(scopeFiltre)}
@@ -31,9 +32,10 @@ export class PrismaCommunesCoopLoader {
     }
     const rows = await prisma.$queryRaw<ReadonlyArray<CommuneRow>>`
       SELECT DISTINCT ON (a.lieu_code_insee) a.lieu_code_insee AS code_insee, ad.nom_commune, ad.code_postal
-      FROM main.activites_coop a
+      FROM coop.activites a
       LEFT JOIN main.adresse ad ON ad.code_insee = a.lieu_code_insee
-      WHERE a.lieu_code_insee = ANY(ARRAY[${Prisma.join([...codes])}])
+      WHERE a.suppression IS NULL
+        AND a.lieu_code_insee = ANY(ARRAY[${Prisma.join([...codes])}])
         AND ad.nom_commune IS NOT NULL
       ORDER BY a.lieu_code_insee, ad.nom_commune, ad.code_postal
     `
@@ -41,8 +43,8 @@ export class PrismaCommunesCoopLoader {
   }
 }
 
-// Activité (alias a) localisée dans un département du périmètre ou réalisée par une personne employée
-// par une structure du périmètre.
+// Activité (alias a = coop.activites) localisée dans un département du périmètre ou réalisée pour le
+// compte d'une structure du périmètre.
 function conditionActiviteDansLeScope(scopeFiltre: ScopeFiltre): Prisma.Sql {
   switch (scopeFiltre.type) {
     case 'departemental':
@@ -70,14 +72,10 @@ function activiteDansLesDepartements(codes: ReadonlyArray<string>): Prisma.Sql {
   ) = ANY(${[...codes]})`
 }
 
+// Rattachement à l'employeur du médiateur au moment de l'activité (#2015), et non à son employeur
+// actuel : une activité faite chez un ancien employeur reste à celui-ci.
 function activiteDesStructures(structures: Prisma.Sql): Prisma.Sql {
-  return Prisma.sql`a.personne_id IN (
-    SELECT pae.personne_id FROM main.personne_affectations_emploi pae
-    WHERE pae.structure_administrative_id IN (${structures}) AND pae.est_active = true
-    UNION
-    SELECT pe.id FROM min.personne_enrichie pe
-    WHERE pe.structure_employeuse_id IN (${structures})
-  )`
+  return Prisma.sql`a.structure_employeuse_main_id IN (${structures})`
 }
 
 function versOption(row: CommuneRow): CommuneOption {

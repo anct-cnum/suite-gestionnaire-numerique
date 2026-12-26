@@ -255,14 +255,15 @@ export class PrismaRapportRegionLoader {
     return prisma.$queryRaw<Array<BeneficiairesDepartementRow>>`
       SELECT
         d.code AS code_departement,
-        SUM(ac.accompagnements) AS nb_beneficiaires
-      -- Refonte 2026 : activites_coop est desormais indexe par lieu_id (V084),
-      -- la repartition departementale passe par l'adresse du lieu d'inclusion.
-      FROM main.activites_coop ac
-      JOIN main.lieu_inclusion l ON l.id = ac.lieu_id
+        SUM(ac.accompagnements_count) AS nb_beneficiaires
+      -- La repartition departementale passe par l'adresse du lieu d'inclusion
+      -- de l'activite (coop.activites.structure_id = lieu_inclusion.structure_coop_id).
+      FROM coop.activites ac
+      JOIN main.lieu_inclusion l ON l.structure_coop_id = ac.structure_id
       JOIN main.adresse a ON a.id = l.adresse_id
       JOIN min.departement d ON d.code = a.departement
-      WHERE ${filtre}
+      WHERE ac.suppression IS NULL
+        AND ${filtre}
       GROUP BY d.code
     `
   }
