@@ -75,10 +75,9 @@ export default class PrismaAidantDetailsLoader implements AidantDetailsLoader {
 
       // Refonte 2026 : "lieux d'activite" = lieux ou la personne est active
       // (personne_affectations_lieu, anciennement personne_affectations
-      // type='lieu_activite'). Activites_coop est desormais indexe par lieu_id
-      // (V084 dataspace). On garde le champ `structure_id` du resultat pour
-      // compat ascendante avec le presenter, mais il contient maintenant un
-      // lieu_inclusion.id.
+      // type='lieu_activite'). On garde le champ `structure_id` du resultat
+      // pour compat ascendante avec le presenter, mais il contient maintenant
+      // un lieu_inclusion.id.
       const lieuxActiviteResult = await prisma.$queryRaw<Array<LieuActiviteResult>>`
         SELECT
           lieux.lieu_id AS structure_id,
