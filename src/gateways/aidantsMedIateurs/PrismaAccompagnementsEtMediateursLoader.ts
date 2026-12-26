@@ -1,3 +1,4 @@
+import { Prisma } from '../../../prisma/generated/client'
 import prisma from '../../../prisma/prismaClient'
 import { reportLoaderError } from '../shared/sentryErrorReporter'
 import {
@@ -156,38 +157,31 @@ export class PrismaAccompagnementsEtMediateursLoader implements AccompagnementsE
   async #recupererThematiques(
     territoire: string
   ): Promise<Array<{ categorie: string; nb: bigint; nb_distinctes: bigint }>> {
-    if (territoire === 'France') {
-      return prisma.$queryRaw<Array<{ categorie: string; nb: bigint; nb_distinctes: bigint }>>`
-        WITH thematiques AS (
-          SELECT unnest(thematiques) AS thematique, SUM(accompagnements) AS nb_accompagnements
-          FROM main.activites_coop
+    // Agrégat par code de l'enum coop.thematique (snake_case), sur les activités non supprimées.
+    const accompagnementsParThematique =
+      territoire === 'France'
+        ? Prisma.sql`
+          SELECT unnest(ac.thematiques) AS thematique, SUM(ac.accompagnements_count) AS nb_accompagnements
+          FROM coop.activites ac
+          WHERE ac.suppression IS NULL
           GROUP BY thematique
-        )
-        SELECT CASE
-          WHEN thematique ILIKE '%internet%' THEN 'Internet'
-          WHEN thematique ILIKE ANY (ARRAY['%courriel%','%email%','%mail%']) THEN 'Courriel'
-          WHEN thematique ILIKE ANY (ARRAY['%materiel%','%équipement%','%equipement%']) THEN 'Équipement informatique'
-          WHEN thematique ILIKE ANY (ARRAY['%démarche%','%demarche%','%en ligne%']) THEN 'Démarches en ligne'
-          ELSE 'Autres thématiques'
-        END AS categorie,
-        SUM(nb_accompagnements) AS nb,
-        COUNT(DISTINCT thematique) AS nb_distinctes
-        FROM thematiques
-        GROUP BY categorie
-        ORDER BY nb DESC
-      `
-    }
+        `
+        : Prisma.sql`
+          SELECT unnest(ac.thematiques) AS thematique, SUM(ac.accompagnements_count) AS nb_accompagnements
+          -- L'adresse vient du lieu d'inclusion de l'activité.
+          FROM coop.activites ac
+          JOIN main.lieu_inclusion l ON l.structure_coop_id = ac.structure_id
+          JOIN main.adresse a ON l.adresse_id = a.id
+          WHERE ac.suppression IS NULL AND ac.accompagnements_count > 0 AND a.departement = ${territoire}
+          GROUP BY thematique
+        `
 
+    // Les motifs de catégorie portent sur le libellé (« banque et achats en ligne ») : le code snake_case
+    // ne correspond pas à '%en ligne%' et basculerait dans « Autres thématiques ».
     return prisma.$queryRaw<Array<{ categorie: string; nb: bigint; nb_distinctes: bigint }>>`
       WITH thematiques AS (
-        SELECT unnest(ac.thematiques) AS thematique, SUM(ac.accompagnements) AS nb_accompagnements
-        -- Refonte 2026 : activites_coop est indexe par lieu_id (V084),
-        -- l'adresse vient du lieu_inclusion.
-        FROM main.activites_coop ac
-        JOIN main.lieu_inclusion l ON ac.lieu_id = l.id
-        JOIN main.adresse a ON l.adresse_id = a.id
-        WHERE ac.accompagnements > 0 AND a.departement = ${territoire}
-        GROUP BY thematique
+        SELECT replace(thematique::text, '_', ' ') AS thematique, nb_accompagnements
+        FROM (${accompagnementsParThematique}) AS par_code
       )
       SELECT CASE
         WHEN thematique ILIKE '%internet%' THEN 'Internet'

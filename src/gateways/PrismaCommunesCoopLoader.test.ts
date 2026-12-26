@@ -1,23 +1,30 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { PrismaCommunesCoopLoader } from './PrismaCommunesCoopLoader'
 import {
+  creerUneActiviteCoop,
   creerUnePersonne,
   creerUnePersonneAffectation,
   creerUneStructure,
   creerUnGroupement,
-  materialiserActivitesCoop,
+  materialiserLesActivitesCoop,
 } from './testHelper'
 import prisma from '../../prisma/prismaClient'
 import { ScopeFiltre } from '@/use-cases/queries/ResoudreContexte'
 
 describe('communes coop loader : périmètre', () => {
-  beforeEach(async () => {
-    await prisma.$queryRaw`START TRANSACTION`
-    await materialiserActivitesCoop()
+  // Sérialise les fichiers de tests qui matérialisent le schéma coop (verrou tenu par la connexion
+  // unique du worker, connection_limit=1).
+  beforeAll(async () => {
+    await prisma.$queryRaw`SELECT pg_advisory_lock(420001)::text`
+    await materialiserLesActivitesCoop()
   })
 
+  beforeEach(async () => prisma.$queryRaw`START TRANSACTION`)
+
   afterEach(async () => prisma.$queryRaw`ROLLBACK TRANSACTION`)
+
+  afterAll(async () => prisma.$queryRaw`SELECT pg_advisory_unlock(420001)`)
 
   it.each<Readonly<{ attendus: ReadonlyArray<string>; intention: string; scopeFiltre: ScopeFiltre }>>([
     {
@@ -50,9 +57,9 @@ describe('communes coop loader : périmètre', () => {
     await prisma.groupementStructureRecord.create({
       data: { groupementId: 244621, origine: 'import', structureAdministrativeId: 244603 },
     })
-    await creerUneActivite(await creerUnMediateur(244601), '75001')
-    await creerUneActivite(await creerUnMediateur(244603), '05001')
-    await creerUneActivite(await creerUnMediateur(244603), '26001')
+    await creerUneActiviteCoop({ lieuCodeInsee: '75001', structureEmployeuseId: 244601 })
+    await creerUneActiviteCoop({ lieuCodeInsee: '05001', structureEmployeuseId: 244603 })
+    await creerUneActiviteCoop({ lieuCodeInsee: '26001', structureEmployeuseId: 244603 })
 
     // WHEN
     const communes = await new PrismaCommunesCoopLoader().rechercher('', scopeFiltre)
@@ -64,7 +71,7 @@ describe('communes coop loader : périmètre', () => {
   it('un administrateur : les communes de toutes les activités', async () => {
     // GIVEN
     await creerUneStructure({ commune: 'Gap', departementCode: '05', id: 244602, nom: 'Structure co-portée' })
-    await creerUneActivite(await creerUnMediateur(244602), '05001')
+    await creerUneActiviteCoop({ lieuCodeInsee: '05001', structureEmployeuseId: 244602 })
 
     // WHEN
     const communes = await new PrismaCommunesCoopLoader().rechercher('', { type: 'national' })
@@ -76,7 +83,7 @@ describe('communes coop loader : périmètre', () => {
   it('un périmètre départemental vide ne retrouve aucune commune', async () => {
     // GIVEN
     await creerUneStructure({ commune: 'Gap', departementCode: '05', id: 244602, nom: 'Structure co-portée' })
-    await creerUneActivite(await creerUnMediateur(244602), '05001')
+    await creerUneActiviteCoop({ lieuCodeInsee: '05001', structureEmployeuseId: 244602 })
 
     // WHEN
     const communes = await new PrismaCommunesCoopLoader().rechercher('', { codes: [], type: 'departemental' })
@@ -84,17 +91,44 @@ describe('communes coop loader : périmètre', () => {
     // THEN
     expect(communes).toStrictEqual([])
   })
+
+  it('une structure : les communes des activités faites pour son compte, pas celles faites chez l’ancien employeur de son médiateur', async () => {
+    // GIVEN
+    await creerUneStructure({ commune: 'Paris', departementCode: '75', id: 244601, nom: 'Nouvel employeur' })
+    await creerUneStructure({ commune: 'Gap', departementCode: '05', id: 244602, nom: 'Ancien employeur' })
+    const mediateur = await creerUnePersonne({ is_mediateur: true })
+    await creerUnePersonneAffectation({ personne_id: mediateur, structure_id: 244601, type: 'structure_emploi' })
+    await creerUneActiviteCoop({ lieuCodeInsee: '05001', structureEmployeuseId: 244602 })
+    await creerUneActiviteCoop({ lieuCodeInsee: '75001', structureEmployeuseId: 244601 })
+
+    // WHEN
+    const communesNouvelEmployeur = await new PrismaCommunesCoopLoader().rechercher('', {
+      id: 244601,
+      type: 'structure',
+    })
+    const communesAncienEmployeur = await new PrismaCommunesCoopLoader().rechercher('', {
+      id: 244602,
+      type: 'structure',
+    })
+
+    // THEN
+    expect(communesNouvelEmployeur.map((commune) => commune.value)).toStrictEqual(['75001'])
+    expect(communesAncienEmployeur.map((commune) => commune.value)).toStrictEqual(['05001'])
+  })
+
+  it('ignore les activités supprimées côté Coop', async () => {
+    // GIVEN
+    await creerUneStructure({ commune: 'Gap', departementCode: '05', id: 244602, nom: 'Structure' })
+    await creerUneStructure({ commune: 'Valence', departementCode: '26', id: 244603, nom: 'Autre structure' })
+    await creerUneActiviteCoop({ lieuCodeInsee: '05001', structureEmployeuseId: 244602, supprimee: true })
+    await creerUneActiviteCoop({ lieuCodeInsee: '26001', structureEmployeuseId: 244602 })
+
+    // WHEN
+    const communes = await new PrismaCommunesCoopLoader().rechercher('', { type: 'national' })
+    const communesParCodes = await new PrismaCommunesCoopLoader().recupererParCodes(['05001', '26001'])
+
+    // THEN
+    expect(communes.map((commune) => commune.value)).toStrictEqual(['26001'])
+    expect(communesParCodes.map((commune) => commune.value)).toStrictEqual(['26001'])
+  })
 })
-
-async function creerUnMediateur(structureId: number): Promise<number> {
-  const personneId = await creerUnePersonne({ is_mediateur: true })
-  await creerUnePersonneAffectation({ personne_id: personneId, structure_id: structureId, type: 'structure_emploi' })
-  return personneId
-}
-
-async function creerUneActivite(personneId: number, codeInsee: string): Promise<void> {
-  await prisma.$executeRaw`
-    INSERT INTO main.activites_coop (personne_id, type, date, duree, type_lieu, lieu_code_insee)
-    VALUES (${personneId}, 'individuel', '2026-01-15', 60, 'LieuActivite', ${codeInsee})
-  `
-}

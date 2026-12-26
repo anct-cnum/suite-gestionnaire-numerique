@@ -13,12 +13,12 @@
 │  - thématiques en PascalCase                 │   │  - lieu_code_insee (text INSEE)              │
 │  - types en PascalCase 'Individuel'          │   │  - type 'individuel'/'collectif' (lowercase) │
 │  - labels français lisibles                  │   │  - type_lieu 'Lieu activite', 'A distance'   │
-│                                              │   │  - thematiques TEXT[] human-readable         │
+│                                              │   │  - thematiques enum[] snake_case             │
 │  Tables propres :                            │   │  - duree INT (minutes)                       │
-│  - main.personne (id, coop_id)               │   │  - materiels TEXT[]                          │
+│  - main.personne (id, coop_id)               │   │  - materiel enum[]                           │
 │  - min.personne_enrichie (vue enrichie)      │   │                                              │
 │  - main.structure (id, nom, adresse_id)      │   │  Table principale :                          │
-│  - main.adresse (departement, ...)           │   │  - main.activites_coop                       │
+│  - main.adresse (departement, ...)           │   │  - coop.activites (suppression IS NULL)      │
 │  - main.personne_affectations                │   │                                              │
 └──────────────────────────────────────────────┘   └──────────────────────────────────────────────┘
 ```
@@ -43,8 +43,8 @@ page.tsx
   └─────────────────────────────────────────────────────────────────────────────────────┘
   │  StatistiquesFilters avec identifiants Coop résolus
   ▼
-PrismaStatistiquesLoader
-  │  Exécute les requêtes SQL sur main.activites_coop
+PrismaStatistiquesCoopLoader
+  │  Exécute les requêtes SQL sur coop.activites (activités non supprimées)
   │  Retourne StatistiquesCoopBrutesReadModel (valeurs brutes DB, sans labels)
   ▼
 [ACL inbound — statistiquesPresenter]
@@ -62,22 +62,46 @@ Composants React
 
 ---
 
-## Schéma de la table `main.activites_coop` (Coop)
+## Table source `coop.activites` (Coop)
 
-| Colonne                               | Type   | Exemple                                  | Rôle                                          |
-| ------------------------------------- | ------ | ---------------------------------------- | --------------------------------------------- |
-| `id`                                  | INT    | `1042`                                   | Clé primaire                                  |
-| `personne_id`                         | INT    | `17`                                     | FK → `main.personne.id`                       |
-| `structure_id`                        | INT    | `42`                                     | FK → `main.structure.id` (même ID que SGN)    |
-| `date`                                | DATE   | `2024-03-15`                             | Date de l'activité                            |
-| `type`                                | TEXT   | `'individuel'` / `'collectif'`           | Type d'activité (lowercase)                   |
-| `type_lieu`                           | TEXT   | `'Lieu activite'` / `'A distance'`       | Type de lieu (espace, pas PascalCase)         |
-| `lieu_code_insee`                     | TEXT   | `'75056'` / `'971'`                      | Code INSEE du lieu (utilisé pour département) |
-| `duree`                               | INT    | `45`                                     | Durée en minutes                              |
-| `accompagnements`                     | INT    | `1` (individuel) / `12` (collectif)      | Nombre de personnes accompagnées              |
-| `thematiques`                         | TEXT[] | `['Navigation sur internet', 'Email']`   | Thématiques médiation numérique               |
-| `thematiques_demarche_administrative` | TEXT[] | `['Aide aux demarches administratives']` | Thématiques démarches                         |
-| `materiels`                           | TEXT[] | `['Ordinateur', 'Tablette']`             | Matériels utilisés                            |
+Schéma propre de l'application Coop dans la base partagée, lu directement par MIN (l'ancienne vue de
+compatibilité dataspace V144 est supprimée, #2015). **Toute lecture filtre `suppression IS NULL`**
+(suppression logique côté Coop).
+
+| Colonne                        | Type                | Exemple                             | Rôle                                                                                         |
+| ------------------------------ | ------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------- |
+| `id`                           | UUID                | `'0b6c…'`                           | Clé primaire                                                                                 |
+| `mediateur_id`                 | UUID                | `'5f1e…'`                           | FK → `coop.mediateurs.id` (`user_id` → `main.personne.coop_id`)                              |
+| `structure_id`                 | UUID                | `'9a2d…'`                           | Lieu d'activité, FK → `coop.lieu_inclusion.id` = `main.lieu_inclusion.structure_coop_id`     |
+| `structure_employeuse_main_id` | INT                 | `42`                                | FK → `main.structure_administrative.id` : employeur du médiateur **au moment de l'activité** |
+| `date`                         | DATE                | `2024-03-15`                        | Date de l'activité                                                                           |
+| `type`                         | enum                | `'individuel'` / `'collectif'`      | Type d'activité                                                                              |
+| `type_lieu`                    | enum                | `'lieu_activite'` / `'a_distance'`  | Type de lieu                                                                                 |
+| `lieu_code_insee`              | TEXT                | `'75056'` / `'97105'`               | Code INSEE du lieu (utilisé pour département)                                                |
+| `duree`                        | INT                 | `45`                                | Durée en minutes                                                                             |
+| `accompagnements_count`        | INT                 | `1` (individuel) / `12` (collectif) | Nombre de personnes accompagnées                                                             |
+| `thematiques`                  | `coop.thematique[]` | `{navigation_sur_internet,email}`   | Thématiques (codes snake_case, démarches administratives comprises)                          |
+| `materiel`                     | `coop.materiel[]`   | `{ordinateur,tablette}`             | Matériels utilisés                                                                           |
+| `suppression`                  | TIMESTAMP           | `NULL`                              | Suppression logique : exclure les lignes non `NULL`                                          |
+
+Les codes snake_case des enums sont traduits en libellés SGN par les tables de correspondance
+(`valeurBdd`) de `PrismaStatistiquesCoopLoader`. Les catégories de thématiques du tableau de bord
+(`PrismaAccompagnementsEtMediateursLoader`) remplacent `_` par une espace avant d'appliquer leurs motifs
+(`'%en ligne%'` doit reconnaître `banque_et_achats_en_ligne`).
+
+------------------------------------- | ------ | ---------------------------------------- | --------------------------------------------- |
+| `id` | INT | `1042` | Clé primaire |
+| `personne_id` | INT | `17` | FK → `main.personne.id` |
+| `structure_id` | INT | `42` | FK → `main.structure.id` (même ID que SGN) |
+| `date` | DATE | `2024-03-15` | Date de l'activité |
+| `type` | TEXT | `'individuel'` / `'collectif'` | Type d'activité (lowercase) |
+| `type_lieu` | TEXT | `'Lieu activite'` / `'A distance'` | Type de lieu (espace, pas PascalCase) |
+| `lieu_code_insee` | TEXT | `'75056'` / `'971'` | Code INSEE du lieu (utilisé pour département) |
+| `duree` | INT | `45` | Durée en minutes |
+| `accompagnements` | INT | `1` (individuel) / `12` (collectif) | Nombre de personnes accompagnées |
+| `thematiques` | TEXT[] | `['Navigation sur internet', 'Email']` | Thématiques médiation numérique |
+| `thematiques_demarche_administrative` | TEXT[] | `['Aide aux demarches administratives']` | Thématiques démarches |
+| `materiels` | TEXT[] | `['Ordinateur', 'Tablette']` | Matériels utilisés |
 
 ---
 
@@ -116,19 +140,19 @@ Le `personne_id` reste interne aux requêtes SQL. Il n'est jamais exposé dans l
 
 Les deux filtres (`FiltreLieux` et `FiltreStructuresEmployeuses`) requêtent la même table `main.structure`, mais avec des critères différents :
 
-| Filtre                 | Critère de sélection SGN                            | Résolution Coop                                                                                                  |
-| ---------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Lieux d'activité       | `JOIN main.activites_coop ON structure_id`          | `AND a.structure_id = ANY(...)` (filtre direct lieu)                                                             |
-| Structures employeuses | `JOIN personne_enrichie ON structure_employeuse_id` | Résolu en `coop_id` médiateurs via `personne_enrichie.structure_employeuse_id` uniquement (pas les affectations) |
+| Filtre                 | Critère de sélection SGN                                                           | Résolution Coop                                                                                                  |
+| ---------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Lieux d'activité       | `EXISTS coop.activites` sur `structure_id = main.lieu_inclusion.structure_coop_id` | `AND a.structure_id = ANY(...)` (filtre direct lieu)                                                             |
+| Structures employeuses | `JOIN personne_enrichie ON structure_employeuse_id`                                | Résolu en `coop_id` médiateurs via `personne_enrichie.structure_employeuse_id` uniquement (pas les affectations) |
 
 **SGN → Coop (outbound) — filtre lieux**
 
-| SGN                                                    | Coop                                | Traduction                                                                                                            |
-| ------------------------------------------------------ | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `main.structure.id` (INT SGN)                          | `activites_coop.structure_id` (INT) | **Identique** — même entier, pas de traduction d'identifiant                                                          |
-| `StatistiquesFilters.lieux: ['42', '7']`               | filtre `structure_id`               | `AND a.structure_id = ANY(ARRAY['42','7']::int[])`                                                                    |
-| `ScopeFiltre { type: 'departemental', codes: ['75'] }` | filtre via `adresse.departement`    | `JOIN structure s JOIN adresse ad WHERE ad.departement = ANY(['75'])` (pour construire la liste de lieux disponibles) |
-| `ScopeFiltre { type: 'structure', id: 42 }`            | filtre `structure_id = 42`          | Direct — pas besoin de résolution intermédiaire                                                                       |
+| SGN                                                    | Coop                                 | Traduction                                                                                                            |
+| ------------------------------------------------------ | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `main.lieu_inclusion.id` (INT SGN)                     | `coop.activites.structure_id` (UUID) | Traduit par `main.lieu_inclusion.structure_coop_id` (`PrismaLieuxCoopLoader.recupererCoopIds`)                        |
+| `StatistiquesFilters.lieux: ['42', '7']`               | filtre `structure_id`                | `AND a.structure_id = ANY(ARRAY['42','7']::int[])`                                                                    |
+| `ScopeFiltre { type: 'departemental', codes: ['75'] }` | filtre via `adresse.departement`     | `JOIN structure s JOIN adresse ad WHERE ad.departement = ANY(['75'])` (pour construire la liste de lieux disponibles) |
+| `ScopeFiltre { type: 'structure', id: 42 }`            | filtre `structure_id = 42`           | Direct — pas besoin de résolution intermédiaire                                                                       |
 
 **Coop → SGN (inbound)**
 Le `structure_id` Coop n'est pas exposé dans le ViewModel. Les lieux sont exposés par `main.structure.nom`.
@@ -141,7 +165,7 @@ Le `structure_id` Coop n'est pas exposé dans le ViewModel. Les lieux sont expos
 
 | SGN                                              | Coop                                                            | Traduction                                                                    |
 | ------------------------------------------------ | --------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `StatistiquesFilters.departements: ['75', '2A']` | `activites_coop.lieu_code_insee`                                | `AND LEFT(a.lieu_code_insee, 2) = ANY(ARRAY['75','2A'])` pour codes normaux   |
+| `StatistiquesFilters.departements: ['75', '2A']` | `coop.activites.lieu_code_insee`                                | `AND LEFT(a.lieu_code_insee, 2) = ANY(ARRAY['75','2A'])` pour codes normaux   |
 | code département DOM-TOM (`'971'`, `'972'`, ...) | `lieu_code_insee` commence par 97/98                            | `AND LEFT(a.lieu_code_insee, 3) = ANY(...)` si `lieu_code_insee ~ '^97\|^98'` |
 | `ScopeFiltre { type: 'departemental', codes }`   | `departementsImplicites()` → `StatistiquesFilters.departements` | Propagation directe des codes dans les filtres                                |
 
@@ -162,7 +186,7 @@ AND (
 
 **SGN → Coop (outbound — filtre)**
 
-| SGN (`StatistiquesFilters.types`) | Coop (`activites_coop.type`)             | Traduction                                        |
+| SGN (`StatistiquesFilters.types`) | Coop (`coop.activites.type`)             | Traduction                                        |
 | --------------------------------- | ---------------------------------------- | ------------------------------------------------- |
 | `'Individuel'`                    | `'individuel'`                           | `.toLowerCase()` → `AND LOWER(a.type) = ANY(...)` |
 | `'Collectif'`                     | `'collectif'`                            | `.toLowerCase()`                                  |
@@ -170,7 +194,7 @@ AND (
 
 **Coop → SGN (inbound — label)**
 
-| Coop (`activites_coop.type`) | Clé canonique (PascalCase) | Label SGN affiché             |
+| Coop (`coop.activites.type`) | Clé canonique (PascalCase) | Label SGN affiché             |
 | ---------------------------- | -------------------------- | ----------------------------- |
 | `'individuel'`               | `'Individuel'`             | `'Accompagnement individuel'` |
 | `'collectif'`                | `'Collectif'`              | `'Atelier collectif'`         |
@@ -186,7 +210,7 @@ Le type de lieu n'est pas filtrable depuis l'interface SGN. Il est seulement aff
 
 **Coop → SGN (inbound — label)**
 
-| Coop (`activites_coop.type_lieu`) | Clé canonique (PascalCase) | Label SGN affiché   |
+| Coop (`coop.activites.type_lieu`) | Clé canonique (PascalCase) | Label SGN affiché   |
 | --------------------------------- | -------------------------- | ------------------- |
 | `'Lieu activite'`                 | `'LieuActivite'`           | `"Lieu d'activité"` |
 | `'A distance'`                    | `'ADistance'`              | `'À distance'`      |
@@ -201,7 +225,7 @@ Traduction : `toPascalCase('Lieu activite')` → `'LieuActivite'` → lookup `TY
 
 **SGN → Coop (outbound — filtre)**
 
-| SGN (`thematiqueNonAdministratives`)   | Coop (`activites_coop.thematiques[]`)        | Traduction                                                                                                              |
+| SGN (`thematiqueNonAdministratives`)   | Coop (`coop.activites.thematiques[]`)        | Traduction                                                                                                              |
 | -------------------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `'NavigationSurInternet'` (PascalCase) | `'Navigation sur internet'` (human-readable) | `toHumanReadable('NavigationSurInternet')` : insère un espace avant chaque majuscule, met en minuscule sauf premier mot |
 | `'BanqueEtAchatsEnLigne'`              | `'Banque et achats en ligne'`                | même logique                                                                                                            |
@@ -257,7 +281,7 @@ Traduction : `toPascalCase(value)` → lookup `MATERIEL_LABELS[canonique]` avec 
 
 La durée est buckétisée en SQL dans `PrismaStatistiquesLoader` avant d'arriver dans le modèle brut :
 
-| Coop (`activites_coop.duree` en minutes) | Plage brute (SGN) | Label SGN affiché   |
+| Coop (`coop.activites.duree` en minutes) | Plage brute (SGN) | Label SGN affiché   |
 | ---------------------------------------- | ----------------- | ------------------- |
 | `< 30`                                   | `'30'`            | `'Moins de 30 min'` |
 | `>= 30` et `< 60`                        | `'60'`            | `'30min à 1 h'`     |

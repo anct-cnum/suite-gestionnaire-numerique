@@ -1,23 +1,30 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { PrismaLieuxCoopLoader } from './PrismaLieuxCoopLoader'
 import {
+  creerUneActiviteCoop,
   creerUnePersonne,
   creerUnePersonneAffectation,
   creerUneStructure,
   creerUnGroupement,
-  materialiserActivitesCoop,
+  materialiserLesActivitesCoop,
 } from './testHelper'
 import prisma from '../../prisma/prismaClient'
 import { ScopeFiltre } from '@/use-cases/queries/ResoudreContexte'
 
 describe('lieux coop loader : périmètre', () => {
-  beforeEach(async () => {
-    await prisma.$queryRaw`START TRANSACTION`
-    await materialiserActivitesCoop()
+  // Sérialise les fichiers de tests qui matérialisent le schéma coop (verrou tenu par la connexion
+  // unique du worker, connection_limit=1).
+  beforeAll(async () => {
+    await prisma.$queryRaw`SELECT pg_advisory_lock(420001)::text`
+    await materialiserLesActivitesCoop()
   })
 
+  beforeEach(async () => prisma.$queryRaw`START TRANSACTION`)
+
   afterEach(async () => prisma.$queryRaw`ROLLBACK TRANSACTION`)
+
+  afterAll(async () => prisma.$queryRaw`SELECT pg_advisory_unlock(420001)`)
 
   it.each<Readonly<{ attendus: ReadonlyArray<string>; intention: string; scopeFiltre: ScopeFiltre }>>([
     {
@@ -71,18 +78,35 @@ describe('lieux coop loader : périmètre', () => {
     // THEN
     expect(lieux.map((lieu) => lieu.value)).toStrictEqual(['244612'])
   })
+
+  it('un lieu dont toutes les activités sont supprimées côté Coop n’est plus un lieu coop', async () => {
+    // GIVEN
+    await creerUneStructure({ departementCode: '26', id: 244603, nom: 'Structure membre' })
+    await creerUnLieuAvecActivite(244612, 'Lieu actif', '05', 244603)
+    await creerUnLieuAvecActivite(244613, 'Lieu sans activité restante', '26', 244603, { supprimee: true })
+
+    // WHEN
+    const lieux = await new PrismaLieuxCoopLoader().rechercher('Lieu', { type: 'national' })
+
+    // THEN
+    expect(lieux.map((lieu) => lieu.value)).toStrictEqual(['244612'])
+  })
 })
 
 async function creerUnLieuAvecActivite(
   lieuId: number,
   nom: string,
   departement: string,
-  structureEmployeuseId: number
+  structureEmployeuseId: number,
+  activite: Readonly<{ supprimee: boolean }> = { supprimee: false }
 ): Promise<void> {
   const adresse = await prisma.adresse.create({
     data: { code_insee: `${departement}002`, code_postal: `${departement}000`, nom_commune: 'Commune', nom_voie: nom },
   })
-  await prisma.main_lieu_inclusion.create({ data: { adresse_id: adresse.id, id: lieuId, nom } })
+  const lieuCoopId = `00000000-0000-4000-8000-${String(lieuId).padStart(12, '0')}`
+  await prisma.main_lieu_inclusion.create({
+    data: { adresse_id: adresse.id, id: lieuId, nom, structure_coop_id: lieuCoopId },
+  })
   const personneId = await creerUnePersonne({ is_mediateur: true })
   await creerUnePersonneAffectation({
     personne_id: personneId,
@@ -92,8 +116,5 @@ async function creerUnLieuAvecActivite(
   await prisma.main_personne_affectations_lieu.create({
     data: { est_active: true, lieu_id: lieuId, personne_id: personneId, source: 'coop' },
   })
-  await prisma.$executeRaw`
-    INSERT INTO main.activites_coop (personne_id, lieu_id, type, date, duree, type_lieu)
-    VALUES (${personneId}, ${lieuId}, 'individuel', '2026-01-15', 60, 'LieuActivite')
-  `
+  await creerUneActiviteCoop({ lieuCoopId, structureEmployeuseId, supprimee: activite.supprimee })
 }
