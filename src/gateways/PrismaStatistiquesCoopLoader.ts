@@ -299,17 +299,21 @@ async function recupererStatistiquesBeneficiaires(requete: Requete): Promise<
     total: number
   }>
 > {
+  // Une ligne par bénéficiaire : évite un COUNT(DISTINCT) par compteur, trop lent sur tout l'historique
   const [comptages] = await prisma.$queryRaw<Array<LigneComptages>>`
-    SELECT COUNT(DISTINCT ben.id)::int AS total_beneficiaires,
-      COUNT(DISTINCT CASE WHEN ben.anonyme = false THEN ben.id END)::int AS total_beneficiaires_suivis,
-      ${selectionComptagesDistincts('ben.genre', 'genre', GENRES)},
-      ${selectionComptagesDistincts('ben.statut_social', 'statut_social', STATUTS_SOCIAUX)},
-      ${selectionComptagesDistincts(TRANCHE_AGE_DERIVEE, 'tranche_age', TRANCHES_AGE)}
-    FROM coop.activites act
-      INNER JOIN coop.accompagnements acc ON acc.activite_id = act.id
-      INNER JOIN coop.beneficiaires ben ON ben.id = acc.beneficiaire_id
-      ${requete.jointures}
-    WHERE ${requete.where}`
+    SELECT COUNT(*)::int AS total_beneficiaires,
+      COUNT(CASE WHEN ben.anonyme = false THEN 1 END)::int AS total_beneficiaires_suivis,
+      ${selectionComptages('ben.genre', 'genre', GENRES)},
+      ${selectionComptages('ben.statut_social', 'statut_social', STATUTS_SOCIAUX)},
+      ${selectionComptages(TRANCHE_AGE_DERIVEE, 'tranche_age', TRANCHES_AGE)}
+    FROM coop.beneficiaires ben
+    WHERE ben.id IN (
+      SELECT acc.beneficiaire_id
+      FROM coop.accompagnements acc
+        INNER JOIN coop.activites act ON act.id = acc.activite_id
+        ${requete.jointures}
+      WHERE ${requete.where}
+    )`
 
   return {
     repartitions: {
@@ -418,7 +422,7 @@ type EntreeReferentiel = Readonly<{
   valeurBdd: string
 }>
 
-function selectionComptagesDistincts(
+function selectionComptages(
   expression: string,
   prefixe: string,
   referentiel: ReadonlyArray<EntreeReferentiel>
@@ -428,7 +432,7 @@ function selectionComptagesDistincts(
       .map(({ parDefaut, valeurBdd }) => {
         const casNul = parDefaut === true ? ` OR ${expression} IS NULL` : ''
         return (
-          `COUNT(DISTINCT CASE WHEN ${expression} = '${valeurBdd}'${casNul} THEN ben.id END)::int` +
+          `COUNT(CASE WHEN ${expression} = '${valeurBdd}'${casNul} THEN 1 END)::int` +
           ` AS ${prefixe}_${valeurBdd}_count`
         )
       })
