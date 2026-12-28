@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 
+import { peutLireLaStructure } from '@/app/api/actions/shared/peutLireLaStructure'
 import { ErrorViewModel } from '@/components/shared/ErrorViewModel'
 import { getSession } from '@/gateways/NextAuthAuthentificationGateway'
 import {
@@ -18,7 +19,12 @@ export async function GET(
 
   const structureIdParam = request.nextUrl.searchParams.get('structureId')
   if (structureIdParam !== null) {
-    const resultat = await fetchAccompagnementsRealisesParStructure(parseInt(structureIdParam, 10), new Date())
+    const structureId = Number.parseInt(structureIdParam, 10)
+    if (Number.isNaN(structureId) || !(await peutLireLaStructure(structureId))) {
+      return NextResponse.json({ message: 'Vous n’avez pas accès à cette structure', type: 'error' }, { status: 403 })
+    }
+
+    const resultat = await fetchAccompagnementsRealisesParStructure(structureId, new Date())
     return NextResponse.json(resultat)
   }
 
