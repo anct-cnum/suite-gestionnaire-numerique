@@ -114,7 +114,7 @@ function afficherLesActivites({
           individuels: { proportion: 0, total: 0 },
           total: 0,
         },
-        beneficiaires: { anonymes: 0, nouveaux: 0, suivis: 0, total: 0 },
+        beneficiaires: { anonymes: 0, suivis: 0, total: 0 },
       }}
     />
   )

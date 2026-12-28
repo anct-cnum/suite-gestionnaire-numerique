@@ -84,7 +84,6 @@ const statistiquesCoop: StatistiquesCoopReadModel = {
     },
     beneficiaires: {
       anonymes: 20,
-      nouveaux: 0,
       suivis: 48,
       total: 68,
     },

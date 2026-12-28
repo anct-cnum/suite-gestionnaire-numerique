@@ -37,7 +37,6 @@ export type AccompagnementsStats = {
   }
   beneficiaires: {
     anonymes: number
-    nouveaux: number
     suivis: number
     total: number
   }

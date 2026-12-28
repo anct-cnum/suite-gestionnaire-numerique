@@ -81,7 +81,6 @@ export type StatistiquesCoopReadModel = Readonly<{
     }>
     beneficiaires: Readonly<{
       anonymes: number
-      nouveaux: number
       suivis: number
       total: number
     }>

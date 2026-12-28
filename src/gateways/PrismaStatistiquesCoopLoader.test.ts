@@ -104,7 +104,7 @@ describe('statistiques coop loader', () => {
         individuels: { proportion: 66.667, total: 2 },
         total: 3,
       },
-      beneficiaires: { anonymes: 1, nouveaux: 3, suivis: 3, total: 4 },
+      beneficiaires: { anonymes: 1, suivis: 3, total: 4 },
     })
     // Somme des participations, distincte de totaux.activites.total (nombre de CRA)
     expect(resultat.activites.totalAccompagnements).toBe(5)
@@ -180,7 +180,7 @@ describe('statistiques coop loader', () => {
     expect(resultat.accompagnementsParMois).toStrictEqual([{ count: 5, label: '03/25' }])
   })
 
-  it('sans bornes de dates : fenêtres par défaut (30 jours / 12 mois) et nouveaux à zéro', async () => {
+  it('sans bornes de dates : fenêtres par défaut (30 jours / 12 mois)', async () => {
     // GIVEN
     const loader = new PrismaStatistiquesCoopLoader()
 
@@ -195,8 +195,6 @@ describe('statistiques coop loader', () => {
     for (const item of resultat.accompagnementsParMois) {
       expect(item.label).toMatch(/^\d{2}\/\d{2}$/u)
     }
-    // Comme l'API Coop : pas de comptage des nouveaux sans période complète du/au.
-    expect(resultat.totaux.beneficiaires.nouveaux).toBe(0)
     expect(resultat.totaux.activites.total).toBe(4)
   })
 
