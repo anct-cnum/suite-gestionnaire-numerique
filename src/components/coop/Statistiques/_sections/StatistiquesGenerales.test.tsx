@@ -143,7 +143,7 @@ function afficherLesStatistiques(): void {
           individuels: { proportion: 100, total: 2813 },
           total: 2813,
         },
-        beneficiaires: { anonymes: 40, nouveaux: 0, suivis: 12, total: 52 },
+        beneficiaires: { anonymes: 40, suivis: 12, total: 52 },
       }}
     />
   )

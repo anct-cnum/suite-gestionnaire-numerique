@@ -15,17 +15,17 @@ import {
 // - #1286 : accompagnementsParMois suit la période du/au (repli : 12 derniers mois), comme la page
 //   « mes statistiques » de la Coop — l'API renvoyait toujours les 12 derniers mois ;
 // - #1796 : totaux.accompagnements.collectifs.total = participants aux ateliers (l'API y mettait le
-//   nombre d'ateliers, incohérent avec la proportion adjacente calculée sur les participants).
+//   nombre d'ateliers, incohérent avec la proportion adjacente calculée sur les participants) ;
+// - totaux.beneficiaires.nouveaux n'est pas calculé : jamais affiché, et coûteux sur tout l'historique.
 export class PrismaStatistiquesCoopLoader implements StatistiquesCoopLoader {
   async recupererStatistiques(filtres?: StatistiquesFilters): Promise<StatistiquesCoopReadModel> {
     const requete = construireRequete(filtres ?? {})
 
-    const [parJour, parMois, beneficiaires, activites, nouveaux, tags] = await Promise.all([
+    const [parJour, parMois, beneficiaires, activites, tags] = await Promise.all([
       recupererAccompagnementsParJour(requete),
       recupererAccompagnementsParMois(requete),
       recupererStatistiquesBeneficiaires(requete),
       recupererStatistiquesActivites(requete),
-      recupererNouveauxAccompagnements(requete),
       recupererTags(requete),
     ])
 
@@ -77,7 +77,6 @@ export class PrismaStatistiquesCoopLoader implements StatistiquesCoopLoader {
         },
         beneficiaires: {
           anonymes: beneficiaires.total - beneficiaires.suivis,
-          nouveaux,
           suivis: beneficiaires.suivis,
           total: beneficiaires.total,
         },
@@ -410,23 +409,6 @@ async function recupererTags(requete: Requete): Promise<StatistiquesCoopReadMode
   const proportions = allouerPourcentages(lignes.map(({ count }) => count))
 
   return lignes.map(({ count, id, label }, index) => ({ count, label, proportion: proportions[index], value: id }))
-}
-
-async function recupererNouveauxAccompagnements(requete: Requete): Promise<number> {
-  // Comme l'API Coop : les « nouveaux » ne sont comptés que si la période du/au est complète.
-  if (requete.du === undefined || requete.au === undefined) {
-    return 0
-  }
-
-  const [ligne] = await prisma.$queryRaw<Array<Readonly<{ nouveaux: number }>>>`
-    SELECT COUNT(*)::int AS nouveaux
-    FROM coop.accompagnements acc
-      INNER JOIN coop.activites act ON acc.activite_id = act.id
-      ${requete.jointures}
-    WHERE acc.premier_accompagnement = true
-      AND ${requete.where}`
-
-  return ligne.nouveaux
 }
 
 type EntreeReferentiel = Readonly<{

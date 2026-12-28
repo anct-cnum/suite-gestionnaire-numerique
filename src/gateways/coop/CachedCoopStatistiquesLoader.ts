@@ -7,6 +7,7 @@ import {
 export class CachedCoopStatistiquesLoader implements StatistiquesCoopLoader {
   private static readonly cache = new Map<string, CacheEntry>()
   private static readonly CACHE_DURATION_MS = 60 * 60 * 1000 // 1 heure de cache
+  private static readonly lecturesEnCours = new Map<string, Promise<StatistiquesCoopReadModel>>()
   private readonly baseLoader: StatistiquesCoopLoader
 
   constructor(baseLoader: StatistiquesCoopLoader) {
@@ -57,37 +58,19 @@ export class CachedCoopStatistiquesLoader implements StatistiquesCoopLoader {
       return entreeCache.data
     }
 
-    // Si pas de cache ou cache expiré, interroger le loader de base
-
-    console.log(`🌐 Cache MISS pour: ${cacheKey} - Lecture en cours...`)
-
-    try {
-      const donnees = await this.baseLoader.recupererStatistiques(filtres)
-
-      // Mettre en cache les nouvelles données
-      CachedCoopStatistiquesLoader.cache.set(cacheKey, {
-        cacheKey,
-        data: donnees,
-        timestamp: maintenant,
-      })
-
-      // Nettoyer les vieilles entrées du cache
-      this.nettoyerCache(maintenant)
-
-      console.log(`✅ Données mises en cache pour: ${cacheKey}`)
-      return donnees
-    } catch (error) {
-      // En cas d'erreur de lecture, essayer de retourner des données périmées si disponibles
-      if (entreeCache) {
-        console.warn(
-          `⚠️ Erreur de lecture, utilisation du cache périmé pour: ${cacheKey} (âge: ${Math.round((maintenant - entreeCache.timestamp) / 1000)}s)`
-        )
-        return entreeCache.data
-      }
-
-      // Si pas de cache du tout, relancer l'erreur
-      throw error
+    // Une lecture identique est déjà en cours (rechargement de page, visites simultanées) : on la partage
+    const lectureEnCours = CachedCoopStatistiquesLoader.lecturesEnCours.get(cacheKey)
+    if (lectureEnCours) {
+      return lectureEnCours
     }
+
+    // Si pas de cache ou cache expiré, interroger le loader de base
+    const lecture = this.lireEtMettreEnCache(cacheKey, maintenant, filtres, entreeCache).finally(() => {
+      CachedCoopStatistiquesLoader.lecturesEnCours.delete(cacheKey)
+    })
+    CachedCoopStatistiquesLoader.lecturesEnCours.set(cacheKey, lecture)
+
+    return lecture
   }
 
   private estCacheValide(entree: CacheEntry, maintenant: number): boolean {
@@ -131,6 +114,43 @@ export class CachedCoopStatistiquesLoader implements StatistiquesCoopLoader {
     }
 
     return elements.length > 0 ? elements.join('__') : 'france_entiere'
+  }
+
+  private async lireEtMettreEnCache(
+    cacheKey: string,
+    maintenant: number,
+    filtres?: StatistiquesFilters,
+    entreeCache?: CacheEntry
+  ): Promise<StatistiquesCoopReadModel> {
+    console.log(`🌐 Cache MISS pour: ${cacheKey} - Lecture en cours...`)
+
+    try {
+      const donnees = await this.baseLoader.recupererStatistiques(filtres)
+
+      // Mettre en cache les nouvelles données
+      CachedCoopStatistiquesLoader.cache.set(cacheKey, {
+        cacheKey,
+        data: donnees,
+        timestamp: maintenant,
+      })
+
+      // Nettoyer les vieilles entrées du cache
+      this.nettoyerCache(maintenant)
+
+      console.log(`✅ Données mises en cache pour: ${cacheKey}`)
+      return donnees
+    } catch (error) {
+      // En cas d'erreur de lecture, essayer de retourner des données périmées si disponibles
+      if (entreeCache) {
+        console.warn(
+          `⚠️ Erreur de lecture, utilisation du cache périmé pour: ${cacheKey} (âge: ${Math.round((maintenant - entreeCache.timestamp) / 1000)}s)`
+        )
+        return entreeCache.data
+      }
+
+      // Si pas de cache du tout, relancer l'erreur
+      throw error
+    }
   }
 
   private nettoyerCache(maintenant: number): void {

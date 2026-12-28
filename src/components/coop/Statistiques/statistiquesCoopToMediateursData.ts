@@ -118,7 +118,6 @@ export function statistiquesCoopToMediateursData(
       },
       beneficiaires: {
         anonymes: readModel.totaux.beneficiaires.anonymes,
-        nouveaux: readModel.totaux.beneficiaires.nouveaux,
         suivis: readModel.totaux.beneficiaires.suivis,
         total: readModel.totaux.beneficiaires.total,
       },
