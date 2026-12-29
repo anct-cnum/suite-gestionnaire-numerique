@@ -102,9 +102,7 @@ function construireRequete(filtres: StatistiquesFilters): Requete {
   ]
 
   const jointureStructure =
-    (filtres.communes !== undefined && filtres.communes.length > 0) ||
-    (filtres.departements !== undefined && filtres.departements.length > 0) ||
-    filtres.departementsOuStructureEmployeuse !== undefined
+    filtres.communes !== undefined && filtres.communes.length > 0
       ? Prisma.sql`LEFT JOIN coop.lieu_inclusion str ON str.id = act.structure_id`
       : Prisma.empty
   const jointureConseillerNumerique =
@@ -181,9 +179,26 @@ function conditionsLocalisation(filtres: StatistiquesFilters): Array<Prisma.Sql>
   return conditions
 }
 
+// Le code INSEE de la structure prime sur celui de l'activité. Écrit sans COALESCE pour utiliser les index.
 function activiteDansLesDepartements(departements: ReadonlyArray<string>): Prisma.Sql {
-  const motifs = departements.map((departement) => `${departement}%`)
-  return Prisma.sql`COALESCE(str.code_insee, act.lieu_code_insee) LIKE ANY (ARRAY[${Prisma.join(motifs)}]::text[])`
+  const prefixes = departements.map((departement) => `${departement}%`)
+  const motifs = Prisma.sql`ARRAY[${Prisma.join(prefixes)}]::text[]`
+  const plages = departements.map((departement) => {
+    const borneHaute = `${departement}ZZZ`
+    return Prisma.sql`act.lieu_code_insee BETWEEN ${departement} AND ${borneHaute}`
+  })
+  return Prisma.sql`(
+    act.structure_id = ANY(ARRAY(SELECT id FROM coop.lieu_inclusion WHERE code_insee LIKE ANY (${motifs})))
+    OR (
+      (${Prisma.join(plages, ' OR ')})
+      AND act.lieu_code_insee LIKE ANY (${motifs})
+      AND NOT EXISTS (
+        SELECT 1
+        FROM coop.lieu_inclusion lieu
+        WHERE lieu.id = act.structure_id AND lieu.code_insee IS NOT NULL
+      )
+    )
+  )`
 }
 
 function conditionsPersonnes(filtres: StatistiquesFilters): Array<Prisma.Sql> {

@@ -264,6 +264,41 @@ describe('statistiques coop loader', () => {
     expect(resultat.totaux.activites.total).toBe(attendu)
   })
 
+  it.each([
+    {
+      attendu: 2,
+      departements: ['69'],
+      intention: 'le code de la structure prime sur celui de l’activité',
+    },
+    {
+      attendu: 1,
+      departements: ['01'],
+      intention: 'le code de l’activité est ignoré quand la structure en a un',
+    },
+    {
+      attendu: 1,
+      departements: ['33'],
+      intention: 'le code de l’activité est retenu quand la structure n’en a pas',
+    },
+    {
+      attendu: 2,
+      departements: ['01', '33'],
+      intention: 'plusieurs départements se cumulent',
+    },
+  ])('filtre les activités par département : $intention', async ({ attendu, departements }) => {
+    // GIVEN
+    await prisma.$executeRaw`INSERT INTO coop.lieu_inclusion (id, code_insee) VALUES (${S2}::uuid, NULL)`
+    await prisma.$executeRaw`UPDATE coop.activites SET lieu_code_insee = '01053' WHERE id = ${A1}::uuid`
+    await prisma.$executeRaw`UPDATE coop.activites SET structure_id = ${S2}::uuid WHERE id = ${A5}::uuid`
+    const loader = new PrismaStatistiquesCoopLoader()
+
+    // WHEN
+    const resultat = await loader.recupererStatistiques({ au: '2025-03-31', departements, du: '2025-03-01' })
+
+    // THEN
+    expect(resultat.totaux.activites.total).toBe(attendu)
+  })
+
   it('filtre les activités d’une structure co-porteuse : celles des départements co-portés et celles de sa structure, où qu’elles aient lieu', async () => {
     // GIVEN
     await prisma.$executeRaw`UPDATE coop.activites SET structure_employeuse_main_id = 244601 WHERE id = ${A5}::uuid`
@@ -322,6 +357,7 @@ const M2 = '22222222-2222-4222-8222-222222222222'
 const U1 = '31111111-1111-4111-8111-111111111111'
 const U2 = '32222222-2222-4222-8222-222222222222'
 const S1 = '41111111-1111-4111-8111-111111111111'
+const S2 = '42222222-2222-4222-8222-222222222222'
 const BEN1 = '51111111-1111-4111-8111-111111111111'
 const BEN2 = '52222222-2222-4222-8222-222222222222'
 const BEN3 = '53333333-3333-4333-8333-333333333333'
