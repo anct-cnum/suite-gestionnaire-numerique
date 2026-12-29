@@ -91,7 +91,7 @@ export default function LieuInclusionFormulaire({
               id={`${idPrefixe}-siret`}
               name="siret"
               onChange={(event) => {
-                mettreAJour({ siretSaisi: event.target.value })
+                mettreAJour({ siretSaisi: event.target.value.replace(/\D/g, '').slice(0, 14) })
               }}
               onKeyDown={surToucheDansLeSiret}
               type="text"

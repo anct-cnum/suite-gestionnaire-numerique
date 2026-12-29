@@ -48,6 +48,17 @@ describe('règles du standard des lieux de médiation numérique', () => {
   })
 
   it.each([
+    { intention: 'des espaces', valeur: '130 026 032 00016' },
+    { intention: 'des points', valeur: '130.026.032.00016' },
+  ])('le SIRET saisi avec $intention est ramené à ses 14 chiffres', ({ valeur }) => {
+    // WHEN
+    const resultat = siretDuStandard.safeParse(valeur)
+
+    // THEN
+    expect(resultat).toStrictEqual({ data: '13002603200016', success: true })
+  })
+
+  it.each([
     { intention: 'un SIRET dont la clé de contrôle est fausse', valeur: '13002603200017' },
     { intention: 'un RIDET : réservé aux structures, un lieu n’a qu’un SIRET', valeur: '1234567' },
     { intention: 'un identifiant de 10 chiffres', valeur: '1234567890' },
