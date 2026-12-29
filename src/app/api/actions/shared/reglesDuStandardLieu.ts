@@ -29,10 +29,24 @@ export const nomDuStandard = z
 
 // Un lieu n'a qu'un SIRET (clé de Luhn), facultatif : le RIDET calédonien reste réservé aux
 // structures, et le standard ne le connaît pas.
-export const siretDuStandard = facultatif(
-  (valeur) => Siret.safe(valeur) !== null,
-  'Le SIRET doit être composé de 14 chiffres et respecter sa clé de contrôle'
-)
+export const siretDuStandard = z
+  .string()
+  .trim()
+  .optional()
+  .transform((valeur, contexte) => {
+    if (valeur === undefined || valeur === '') {
+      return valeur
+    }
+    const chiffres = valeur.replace(/\D/gu, '')
+    if (Siret.safe(chiffres) === null) {
+      contexte.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Le SIRET doit être composé de 14 chiffres et respecter sa clé de contrôle',
+      })
+      return z.NEVER
+    }
+    return chiffres
+  })
 
 export const complementAdresseDuStandard = facultatif(
   (valeur) => ComplementAdresse.safe(valeur) !== null,

@@ -53,6 +53,23 @@ describe('formulaire partagé d’un lieu d’inclusion', () => {
     })
   })
 
+  it('quand je colle un SIRET avec des espaces, alors seuls ses 14 chiffres sont gardés', async () => {
+    // GIVEN
+    const onChangement = vi.fn<(etat: EtatLieuInclusionFormulaire) => void>()
+    renderComponent(
+      <LieuInclusionFormulaire idPrefixe="test" onChangement={onChangement} valeursInitiales={valeursVides} />
+    )
+    const champSiret = screen.getByRole('textbox', { name: /N° SIRET du lieu \(optionnel\)/ })
+
+    // WHEN
+    await userEvent.click(champSiret)
+    await userEvent.paste('130 026 032 00016')
+
+    // THEN
+    expect(champSiret).toHaveValue('13002603200016')
+    expect(onChangement).toHaveBeenLastCalledWith(expect.objectContaining({ siretSaisi: '13002603200016' }))
+  })
+
   it('quand le SIRET est introuvable, alors une notification d’erreur est affichée', async () => {
     // GIVEN
     vi.spyOn(notification, 'Notification').mockImplementationOnce(() => undefined)
