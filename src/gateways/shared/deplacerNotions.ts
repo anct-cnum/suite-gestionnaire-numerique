@@ -1,8 +1,15 @@
-import { journaliserDeleteBrut, journaliserUpdateBrut, selectionLigne } from './journalisationMin'
+import {
+  journaliserCreateBrut,
+  journaliserDeleteBrut,
+  journaliserUpdateBrut,
+  selectionLigne,
+} from './journalisationMin'
 import { Prisma } from '../../../prisma/generated/client'
 import { NotionCle } from '@/use-cases/commands/TransfererNotionsStructure'
 
 const TAILLE_DU_LOT_COOP = 1000
+// La clé de main.groupement_structure (pas de colonne id).
+const CLE_RATTACHEMENT = 'structure_administrative_id'
 
 // Les 5 notions transférables — une fusion = déplacer la totalité.
 export const TOUTES_NOTIONS: ReadonlyArray<NotionCle> = ['aidantsConnect', 'contacts', 'coop', 'idposte', 'membre']
@@ -95,6 +102,104 @@ export async function soumettreSoftDelete(
   )
 }
 
+// Rattachements au réseau (main.groupement_structure, une ligne au plus par structure) de la source et de
+// la cible, verrouillés jusqu'à la fin de la transaction : un rattachement ou un détachement concurrent
+// attend le report (#2502).
+export async function lireLesRattachementsAuReseau(
+  tx: Prisma.TransactionClient,
+  idSource: number,
+  idCible: number
+): Promise<RattachementsAuReseau> {
+  const lignes = await tx.$queryRaw<Array<LigneRattachement>>`
+    SELECT structure_administrative_id AS "structureId", groupement_id AS "groupementId", detache_le IS NULL AS actif
+    FROM main.groupement_structure
+    WHERE structure_administrative_id IN (${idSource}, ${idCible})
+    FOR UPDATE
+  `
+
+  return {
+    cible: lignes.find(({ structureId }) => structureId === idCible),
+    source: lignes.find(({ structureId }) => structureId === idSource),
+  }
+}
+
+// #2502 RG2 : deux rattachements actifs à des réseaux différents ne se fusionnent pas. Il faut d'abord détacher
+// l'une des deux structures, comme pour l'ajout d'une structure déjà rattachée à un autre réseau (#2399, #2442).
+export function rattacheesADeuxReseaux({ cible, source }: RattachementsAuReseau): boolean {
+  return source?.actif === true && cible?.actif === true && source.groupementId !== cible.groupementId
+}
+
+// À appeler quand la source va être supprimée (fusion, ou transfert qui la vide) et que les rattachements ne
+// sont pas en conflit (cf. rattacheesADeuxReseaux) : la cible reprend le rattachement au réseau de la source
+// (RG1 à RG4) et la place de structure de rattachement des groupements qui la désignaient (RG5). La source est
+// détachée de son réseau : aucun rattachement actif ne reste sur une structure supprimée. Chaque écriture est
+// journalisée (RG6).
+export async function reporterLesRattachements(
+  tx: Prisma.TransactionClient,
+  idSource: number,
+  idCible: number,
+  rattachements: RattachementsAuReseau
+): Promise<void> {
+  await reporterLeRattachementAuReseau(tx, idSource, idCible, rattachements)
+  await journaliserUpdateBrut(
+    tx,
+    'main.groupement_structure',
+    selectionLigne('main.groupement_structure', idSource, CLE_RATTACHEMENT),
+    async () => tx.$executeRaw`
+      UPDATE main.groupement_structure SET detache_le = now()
+      WHERE structure_administrative_id = ${idSource} AND detache_le IS NULL
+    `,
+    CLE_RATTACHEMENT
+  )
+  await journaliserUpdateBrut(
+    tx,
+    'main.groupement',
+    Prisma.sql`SELECT to_jsonb(g.*) AS ligne FROM main.groupement g WHERE g.structure_porteuse_id = ${idSource}`,
+    // MIN n'a le droit de modifier que structure_porteuse_id sur main.groupement (migration de l'entrepôt).
+    async () => tx.$executeRaw`
+      UPDATE main.groupement SET structure_porteuse_id = ${idCible} WHERE structure_porteuse_id = ${idSource}
+    `
+  )
+}
+
+// Le rattachement actif l'emporte (RG1) ; deux rattachements actifs au même réseau : la cible garde le sien
+// (RG2) ; sans rattachement actif, la cible garde sa ligne si elle en a une, sinon reprend celle de la source,
+// pour l'historique (RG3).
+async function reporterLeRattachementAuReseau(
+  tx: Prisma.TransactionClient,
+  idSource: number,
+  idCible: number,
+  { cible, source }: RattachementsAuReseau
+): Promise<void> {
+  if (source === undefined) {
+    return
+  }
+  if (cible === undefined) {
+    await tx.$executeRaw`
+      INSERT INTO main.groupement_structure (structure_administrative_id, groupement_id, origine, detache_le)
+      SELECT ${idCible}, groupement_id, origine, detache_le
+      FROM main.groupement_structure WHERE structure_administrative_id = ${idSource}
+    `
+    await journaliserCreateBrut(tx, 'main.groupement_structure', idCible, CLE_RATTACHEMENT)
+    return
+  }
+  if (!source.actif || cible.actif) {
+    return
+  }
+  await journaliserUpdateBrut(
+    tx,
+    'main.groupement_structure',
+    selectionLigne('main.groupement_structure', idCible, CLE_RATTACHEMENT),
+    async () => tx.$executeRaw`
+      UPDATE main.groupement_structure cible
+      SET groupement_id = source.groupement_id, origine = source.origine, detache_le = NULL
+      FROM main.groupement_structure source
+      WHERE cible.structure_administrative_id = ${idCible} AND source.structure_administrative_id = ${idSource}
+    `,
+    CLE_RATTACHEMENT
+  )
+}
+
 // Update mono-ligne sur main.structure_administrative, journalisé (diff old/new).
 async function miseAJourStructure(
   tx: Prisma.TransactionClient,
@@ -110,6 +215,17 @@ async function miseAJourStructure(
 }
 
 type DeplacementFailure = 'collisionIdentifiantSource' | 'collisionMembreGouvernance' | 'structureIntrouvable'
+
+type RattachementsAuReseau = Readonly<{
+  cible: LigneRattachement | undefined
+  source: LigneRattachement | undefined
+}>
+
+type LigneRattachement = Readonly<{
+  actif: boolean
+  groupementId: number
+  structureId: number
+}>
 
 type NotionsDeplacees = Readonly<{
   referencesCoop: ReferencesCoopRepointees

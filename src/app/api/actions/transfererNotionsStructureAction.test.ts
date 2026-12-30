@@ -97,4 +97,24 @@ describe('transférer des notions de structure action', () => {
     // THEN
     expect(messages).toStrictEqual(['La structure cible est déjà membre d’une gouvernance de la structure source'])
   })
+
+  it('explique le refus d’un transfert qui supprimerait une source rattachée à un autre réseau que la cible (#2502)', async () => {
+    // GIVEN
+    vi.spyOn(ssoGateway, 'getSessionUtilisateurId').mockResolvedValueOnce(1)
+    vi.spyOn(PrismaUtilisateurLoader.prototype, 'findById').mockResolvedValueOnce(utilisateurReadModelFactory())
+    vi.spyOn(TransfererNotionsStructure.prototype, 'handle').mockResolvedValueOnce('structuresRattacheesADeuxReseaux')
+
+    // WHEN
+    const messages = await transfererNotionsStructureAction({
+      idCible: 3,
+      idSource: 7,
+      notions: ['contacts'],
+      path: '/structures-doublons/comparer',
+    })
+
+    // THEN
+    expect(messages).toStrictEqual([
+      'La structure source, supprimée par ce transfert, et la structure cible sont rattachées à deux réseaux différents. Détachez d’abord l’une des deux de son réseau, puis transférez.',
+    ])
+  })
 })

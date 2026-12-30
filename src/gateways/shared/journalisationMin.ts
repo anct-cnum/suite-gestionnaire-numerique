@@ -34,23 +34,25 @@ export async function journaliserTransaction<Retour>(
 
 // Helpers pour les écritures en SQL brut (non interceptables par l'extension Prisma) :
 // chaque ligne touchée est journalisée dans source.min__evenements, DANS la transaction
-// (rollback = événements jetés). Toutes les tables concernées ont une clé primaire `id`.
+// (rollback = événements jetés). La clé primaire est `id`, sauf mention d'une autre colonne (`cle`),
+// par exemple structure_administrative_id pour main.groupement_structure.
 
-// SELECT to_jsonb d'une ligne par id — sélection « avant » des updates mono-ligne.
-export function selectionLigne(sourceKey: string, id: number | string): Prisma.Sql {
-  return Prisma.sql`SELECT to_jsonb(t.*) AS ligne FROM ${Prisma.raw(sourceKey)} t WHERE t.id = ${id}`
+// SELECT to_jsonb d'une ligne par sa clé — sélection « avant » des updates mono-ligne.
+export function selectionLigne(sourceKey: string, id: number | string, cle = 'id'): Prisma.Sql {
+  return Prisma.sql`SELECT to_jsonb(t.*) AS ligne FROM ${Prisma.raw(sourceKey)} t WHERE t.${Prisma.raw(cle)} = ${id}`
 }
 
-// Journalise en « create » la ligne fraîchement insérée (relue par id).
+// Journalise en « create » la ligne fraîchement insérée (relue par sa clé).
 export async function journaliserCreateBrut(
   tx: Prisma.TransactionClient,
   sourceKey: string,
-  id: number | string
+  id: number | string,
+  cle = 'id'
 ): Promise<void> {
   if (contexteJournalisationMin.getStore() === undefined) {
     return
   }
-  const ligne = await relireParId(tx, sourceKey, id)
+  const ligne = await relireParId(tx, sourceKey, id, cle)
   if (ligne === null) {
     return
   }
@@ -83,13 +85,14 @@ export async function journaliserDeleteBrut<Retour>(
 }
 
 // Journalise en « update » les lignes que `mutation` va modifier : `selectionAvant` capture
-// l'état avant (même WHERE que la mutation), chaque ligne est relue par id après coup pour
-// n'émettre que les colonnes réellement changées ({ old, new }).
+// l'état avant (même WHERE que la mutation), chaque ligne est relue par sa clé après coup pour
+// n'émettre que les colonnes réellement changées ({ old, new }). La mutation ne doit pas modifier la clé.
 export async function journaliserUpdateBrut<Retour>(
   tx: Prisma.TransactionClient,
   sourceKey: string,
   selectionAvant: Prisma.Sql,
-  mutation: () => Promise<Retour>
+  mutation: () => Promise<Retour>,
+  cle = 'id'
 ): Promise<Retour> {
   if (contexteJournalisationMin.getStore() === undefined) {
     return mutation()
@@ -97,7 +100,8 @@ export async function journaliserUpdateBrut<Retour>(
   const avant = await lignesJson(tx, selectionAvant)
   const resultat = await mutation()
   for (const ligne of avant) {
-    const apres = await relireParId(tx, sourceKey, ligne.id as number | string)
+    const id = ligne[cle] as number | string
+    const apres = await relireParId(tx, sourceKey, id, cle)
     if (apres === null) {
       continue
     }
@@ -107,7 +111,7 @@ export async function journaliserUpdateBrut<Retour>(
     }
     await enregistrerEvenementMin(tx, {
       action: 'update',
-      entityId: String(ligne.id as number | string),
+      entityId: String(id),
       sourceKey,
       value: difference,
     })
@@ -145,9 +149,10 @@ async function lignesJson(tx: Prisma.TransactionClient, selection: Prisma.Sql): 
 async function relireParId(
   tx: Prisma.TransactionClient,
   sourceKey: string,
-  id: number | string
+  id: number | string,
+  cle: string
 ): Promise<LigneJson | null> {
-  const lignes = await tx.$queryRaw<Array<Readonly<{ ligne: LigneJson }>>>(selectionLigne(sourceKey, id))
+  const lignes = await tx.$queryRaw<Array<Readonly<{ ligne: LigneJson }>>>(selectionLigne(sourceKey, id, cle))
 
   return lignes.at(0)?.ligne ?? null
 }

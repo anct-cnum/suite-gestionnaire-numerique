@@ -19,6 +19,8 @@ const MESSAGES_ECHEC: Readonly<Record<FusionFailure, string>> = {
     'Une structure canonique (INSEE) ne peut être absorbée que par une autre canonique, pas par une antenne',
   fusionImpossibleMemeStructure: 'Impossible de fusionner une structure avec elle-même',
   structureIntrouvable: 'Structure introuvable ou déjà supprimée',
+  structuresRattacheesADeuxReseaux:
+    'Les deux structures sont rattachées à deux réseaux différents. Détachez d’abord l’une des deux de son réseau, puis fusionnez-les.',
 }
 
 export async function fusionnerStructuresAction(actionParams: ActionParams): Promise<ReadonlyArray<string>> {

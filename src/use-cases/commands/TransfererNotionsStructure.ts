@@ -49,6 +49,8 @@ export type TransfertNotionsFailure =
   // La cible est déjà membre d'une gouvernance dont la source est aussi membre (double rattachement).
   | 'collisionMembreGouvernance'
   | 'structureIntrouvable'
+  // La source, supprimée par le transfert, et la cible sont rattachées à deux réseaux différents (#2502).
+  | 'structuresRattacheesADeuxReseaux'
   | 'transfertImpossibleMemeStructure'
 
 type Command = Readonly<{
