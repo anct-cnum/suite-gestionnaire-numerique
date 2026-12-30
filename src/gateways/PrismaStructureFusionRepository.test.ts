@@ -1,6 +1,8 @@
+import { randomUUID } from 'node:crypto'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { PrismaStructureFusionRepository } from './PrismaStructureFusionRepository'
+import { contexteJournalisationMin } from './shared/contexteJournalisationMin'
 import {
   creerSchemaCoopPostBascule,
   creerUnDepartement,
@@ -11,9 +13,11 @@ import {
   creerUneStructure,
   creerUnGroupement,
   creerUnMembre,
+  creerUnUtilisateur,
   referencesCoopVers,
 } from './testHelper'
 import prisma from '../../prisma/prismaClient'
+import { epochTime } from '@/shared/testHelper'
 
 // Survivante = canonique (INSEE) ; absorbée = antenne. Ids/codes dédiés ; nettoyage manuel.
 const SURVIVANTE = 990021
@@ -27,6 +31,7 @@ const COOP_ID = '44444444-4444-4444-4444-444444444444'
 const COOP_ID_SURVIVANTE = '55555555-5555-5555-5555-555555555555'
 const TP_ID_SURVIVANTE = 990031
 const TP_ID_ABSORBEE = 990032
+const SSO_ACTEUR = 'test-2502-sso'
 
 let personnesCreees: Array<number> = []
 
@@ -34,7 +39,19 @@ describe('fusion de structures (repository Prisma)', () => {
   // Sérialise les fichiers de tests qui matérialisent le schéma coop (verrou tenu par la connexion
   // unique du worker, connection_limit=1) : le DROP SCHEMA de nettoyer() ne doit pas s'exécuter
   // pendant qu'un autre fichier (loader statistiques, données structure) utilise ces tables.
-  beforeAll(async () => prisma.$queryRaw`SELECT pg_advisory_lock(420001)::text`)
+  beforeAll(async () => {
+    await prisma.$queryRaw`SELECT pg_advisory_lock(420001)::text`
+    // Le schéma source est hors Prisma (migration externe) : provisionné pour la base de test, comme dans
+    // journalisationMin.test (l'ordre des fichiers est aléatoire).
+    await prisma.$executeRaw`CREATE SCHEMA IF NOT EXISTS source`
+    await prisma.$executeRaw`CREATE TABLE IF NOT EXISTS source.min__evenements (
+      id BIGSERIAL PRIMARY KEY,
+      run_id TEXT NOT NULL,
+      ingested_at TIMESTAMPTZ DEFAULT now(),
+      source_key TEXT NOT NULL,
+      donnee JSONB NOT NULL
+    )`
+  })
 
   afterEach(async () => {
     vi.restoreAllMocks()
@@ -79,35 +96,177 @@ describe('fusion de structures (repository Prisma)', () => {
     await expect(dernierAuditReussi()).resolves.toMatchObject({ moved_identifiers: { siret: '99002100000002' } })
   })
 
+  // #2502 RG1 à RG3 : le rattachement actif (detache_le NULL) l'emporte ; sans rattachement actif, la survivante
+  // garde sa ligne, sinon elle reprend celle de l'absorbée, pour l'historique. L'absorbée, supprimée, est détachée
+  // de son réseau : aucune ligne active ne reste sur une structure supprimée.
   it.each([
     {
-      attendu: GROUPEMENT,
-      intention: 'reprend celui de l’absorbée si elle n’en a pas',
-      rattachementsSurvivante: [],
+      absorbee: actif(GROUPEMENT, 'import'),
+      absorbeeApres: detacheeParLaFusion(GROUPEMENT, 'import'),
+      attendu: actif(GROUPEMENT, 'import'),
+      intention: 'T1 : absorbée rattachée, survivante sans ligne : la survivante est rattachée avec son origine',
+      survivante: [],
     },
     {
-      attendu: AUTRE_GROUPEMENT,
-      intention: 'garde le sien si elle en a un',
-      rattachementsSurvivante: [AUTRE_GROUPEMENT],
+      absorbee: actif(GROUPEMENT, 'import'),
+      absorbeeApres: detacheeParLaFusion(GROUPEMENT, 'import'),
+      attendu: actif(GROUPEMENT, 'import'),
+      intention: 'T2 : absorbée rattachée, survivante détachée d’un autre réseau : la survivante est rattachée',
+      survivante: [detache(AUTRE_GROUPEMENT, 'manuel')],
     },
-  ])('rattachement au réseau : la survivante $intention', async ({ attendu, rattachementsSurvivante }) => {
+    {
+      absorbee: actif(GROUPEMENT, 'import'),
+      absorbeeApres: detacheeParLaFusion(GROUPEMENT, 'import'),
+      attendu: actif(GROUPEMENT, 'manuel'),
+      intention: 'T3 : les deux rattachées au même réseau : la survivante garde le sien',
+      survivante: [actif(GROUPEMENT, 'manuel')],
+    },
+    {
+      absorbee: detache(GROUPEMENT, 'import'),
+      absorbeeApres: detache(GROUPEMENT, 'import'),
+      attendu: actif(AUTRE_GROUPEMENT, 'manuel'),
+      intention: 'survivante seule rattachée : elle garde son réseau',
+      survivante: [actif(AUTRE_GROUPEMENT, 'manuel')],
+    },
+    {
+      absorbee: detache(GROUPEMENT, 'import'),
+      absorbeeApres: detache(GROUPEMENT, 'import'),
+      attendu: detache(AUTRE_GROUPEMENT, 'manuel'),
+      intention: 'aucune rattachée, la survivante a une ligne : elle la garde',
+      survivante: [detache(AUTRE_GROUPEMENT, 'manuel')],
+    },
+    {
+      absorbee: detache(GROUPEMENT, 'import'),
+      absorbeeApres: detache(GROUPEMENT, 'import'),
+      attendu: detache(GROUPEMENT, 'import'),
+      intention: 'aucune rattachée, la survivante sans ligne : elle reprend celle de l’absorbée',
+      survivante: [],
+    },
+  ])('rattachement au réseau, $intention', async ({ absorbee, absorbeeApres, attendu, survivante }) => {
     // GIVEN
-    await creerUnGroupement({ id: GROUPEMENT, nom: 'Réseau fusion', type: 'grand_reseau' })
-    await creerUnGroupement({ id: AUTRE_GROUPEMENT, nom: 'Autre réseau fusion', type: 'grand_reseau' })
+    await creerDeuxReseaux()
     await creerUneStructure({ id: SURVIVANTE, nom: 'SURVIVANTE', siret: '99002100000001' })
     await creerUneStructure({ denomination_antenne: 'Antenne', id: ABSORBEE, nom: 'ABSORBEE', siret: '99002100000002' })
-    await rattacher(ABSORBEE, GROUPEMENT)
-    await Promise.all(rattachementsSurvivante.map(async (id) => rattacher(SURVIVANTE, id)))
+    // La ligne de la survivante est créée d'abord : les lignes lues ne doivent pas être prises dans leur ordre.
+    await Promise.all(survivante.map(async (rattachement) => rattacher(SURVIVANTE, rattachement)))
+    await rattacher(ABSORBEE, absorbee)
 
     // WHEN
     const result = await fusionner()
 
     // THEN
     expect(result).toBe('OK')
-    const rattachement = await prisma.groupementStructureRecord.findUnique({
-      where: { structureAdministrativeId: SURVIVANTE },
+    await expect(rattachementDe(SURVIVANTE)).resolves.toStrictEqual(attendu)
+    await expect(rattachementDe(ABSORBEE)).resolves.toStrictEqual(absorbeeApres)
+  })
+
+  it('refuse la fusion de deux structures rattachées à deux réseaux différents, sans rien écrire (T4)', async () => {
+    // GIVEN l'absorbée porte un membre, pour vérifier qu'aucune notion n'a bougé.
+    await seedBase()
+    await creerDeuxReseaux()
+    await creerUneStructure({ id: SURVIVANTE, nom: 'SURVIVANTE', siret: '99002100000001' })
+    await creerUneStructure({ denomination_antenne: 'Antenne', id: ABSORBEE, nom: 'ABSORBEE', siret: '99002100000002' })
+    await creerUnMembre({ gouvernanceDepartementCode: DEPT, id: MEMBRE, structureId: ABSORBEE })
+    await rattacher(ABSORBEE, actif(GROUPEMENT, 'import'))
+    await rattacher(SURVIVANTE, actif(AUTRE_GROUPEMENT, 'manuel'))
+
+    // WHEN
+    const result = await fusionner()
+
+    // THEN
+    expect(result).toBe('structuresRattacheesADeuxReseaux')
+    await expect(estSupprimee(ABSORBEE)).resolves.toBe(false)
+    await expect(structureIdDuMembre()).resolves.toBe(ABSORBEE)
+    await expect(rattachementDe(ABSORBEE)).resolves.toStrictEqual(actif(GROUPEMENT, 'import'))
+    await expect(rattachementDe(SURVIVANTE)).resolves.toStrictEqual(actif(AUTRE_GROUPEMENT, 'manuel'))
+    await expect(dernierAuditReussi()).resolves.toBeUndefined()
+  })
+
+  it('le groupement dont l’absorbée est la structure de rattachement désigne la survivante (T7)', async () => {
+    // GIVEN
+    await creerUneStructure({ id: SURVIVANTE, nom: 'SURVIVANTE', siret: '99002100000001' })
+    await creerUneStructure({ denomination_antenne: 'Antenne', id: ABSORBEE, nom: 'ABSORBEE', siret: '99002100000002' })
+    await creerDeuxReseaux({ structurePorteuseId: ABSORBEE })
+
+    // WHEN
+    const result = await fusionner()
+
+    // THEN
+    expect(result).toBe('OK')
+    await expect(structuresDeRattachement()).resolves.toStrictEqual([SURVIVANTE, SURVIVANTE])
+  })
+
+  it('journalise le report du rattachement au réseau et de la structure de rattachement (RG6)', async () => {
+    // GIVEN un acteur connu : sans acteur résolu, la journalisation n'écrit rien.
+    await creerUnUtilisateur({ ssoEmail: 'acteur.2502@example.com', ssoId: SSO_ACTEUR })
+    await creerUneStructure({ id: SURVIVANTE, nom: 'SURVIVANTE', siret: '99002100000001' })
+    await creerUneStructure({ denomination_antenne: 'Antenne', id: ABSORBEE, nom: 'ABSORBEE', siret: '99002100000002' })
+    await creerUnGroupement({ id: GROUPEMENT, nom: 'Réseau fusion', type: 'grand_reseau' })
+    await creerUnGroupement({
+      id: AUTRE_GROUPEMENT,
+      nom: 'Autre réseau fusion',
+      structurePorteuseId: ABSORBEE,
+      type: 'grand_reseau',
     })
-    expect(rattachement?.groupementId).toBe(attendu)
+    await rattacher(ABSORBEE, actif(GROUPEMENT, 'import'))
+    await rattacher(SURVIVANTE, detache(AUTRE_GROUPEMENT, 'manuel'))
+
+    // WHEN
+    const runId = await journalise(fusionner)
+
+    // THEN
+    const evenements = await prisma.$queryRaw<ReadonlyArray<Readonly<Record<string, unknown>>>>`
+      SELECT source_key, donnee->>'action' AS action, donnee->>'entity_id' AS entity_id, donnee->'value' AS valeur
+      FROM source.min__evenements
+      WHERE run_id = ${runId} AND source_key IN ('main.groupement', 'main.groupement_structure')
+      ORDER BY id
+    `
+    expect(evenements).toStrictEqual([
+      {
+        action: 'update',
+        entity_id: String(SURVIVANTE),
+        source_key: 'main.groupement_structure',
+        valeur: {
+          new: { detache_le: null, groupement_id: GROUPEMENT, origine: 'import' },
+          old: { detache_le: '1970-01-01T00:00:00', groupement_id: AUTRE_GROUPEMENT, origine: 'manuel' },
+        },
+      },
+      {
+        action: 'update',
+        entity_id: String(ABSORBEE),
+        source_key: 'main.groupement_structure',
+        valeur: { new: { detache_le: expect.any(String) as string }, old: { detache_le: null } },
+      },
+      {
+        action: 'update',
+        entity_id: String(AUTRE_GROUPEMENT),
+        source_key: 'main.groupement',
+        valeur: { new: { structure_porteuse_id: SURVIVANTE }, old: { structure_porteuse_id: ABSORBEE } },
+      },
+    ])
+  })
+
+  it('journalise la création du rattachement de la survivante qui n’en avait pas (RG6)', async () => {
+    // GIVEN
+    await creerUnUtilisateur({ ssoEmail: 'acteur.2502@example.com', ssoId: SSO_ACTEUR })
+    await creerDeuxReseaux()
+    await creerUneStructure({ id: SURVIVANTE, nom: 'SURVIVANTE', siret: '99002100000001' })
+    await creerUneStructure({ denomination_antenne: 'Antenne', id: ABSORBEE, nom: 'ABSORBEE', siret: '99002100000002' })
+    await rattacher(ABSORBEE, actif(GROUPEMENT, 'import'))
+
+    // WHEN
+    const runId = await journalise(fusionner)
+
+    // THEN
+    const evenements = await prisma.$queryRaw<ReadonlyArray<Readonly<Record<string, unknown>>>>`
+      SELECT donnee->>'action' AS action, donnee->>'entity_id' AS entity_id,
+        donnee->'value'->>'groupement_id' AS groupement_id
+      FROM source.min__evenements WHERE run_id = ${runId} AND source_key = 'main.groupement_structure'
+    `
+    expect(evenements).toStrictEqual([
+      { action: 'create', entity_id: String(SURVIVANTE), groupement_id: String(GROUPEMENT) },
+      { action: 'update', entity_id: String(ABSORBEE), groupement_id: null },
+    ])
   })
 
   it('refuse de fusionner une canonique (INSEE) dans une antenne', async () => {
@@ -365,10 +524,60 @@ async function dernierAuditReussi(): Promise<Record<string, unknown> | undefined
   return lignes.at(0)
 }
 
-async function rattacher(structureAdministrativeId: number, groupementId: number): Promise<void> {
-  await prisma.groupementStructureRecord.create({
-    data: { groupementId, origine: 'import', structureAdministrativeId },
+type Rattachement = Readonly<{ detacheLe: Date | null; groupementId: number; origine: string }>
+
+function actif(groupementId: number, origine: string): Rattachement {
+  return { detacheLe: null, groupementId, origine }
+}
+
+function detache(groupementId: number, origine: string): Rattachement {
+  return { detacheLe: epochTime, groupementId, origine }
+}
+
+function detacheeParLaFusion(groupementId: number, origine: string): Rattachement {
+  return { detacheLe: expect.any(Date) as Date, groupementId, origine }
+}
+
+async function creerDeuxReseaux(override?: Readonly<{ structurePorteuseId: number }>): Promise<void> {
+  await creerUnGroupement({ ...override, id: GROUPEMENT, nom: 'Réseau fusion', type: 'grand_reseau' })
+  await creerUnGroupement({ ...override, id: AUTRE_GROUPEMENT, nom: 'Autre réseau fusion', type: 'grand_reseau' })
+}
+
+async function rattacher(structureAdministrativeId: number, rattachement: Rattachement): Promise<void> {
+  await prisma.groupementStructureRecord.create({ data: { ...rattachement, structureAdministrativeId } })
+}
+
+async function rattachementDe(structureAdministrativeId: number): Promise<null | Rattachement> {
+  return prisma.groupementStructureRecord.findUnique({
+    select: { detacheLe: true, groupementId: true, origine: true },
+    where: { structureAdministrativeId },
   })
+}
+
+async function structuresDeRattachement(): Promise<ReadonlyArray<null | number>> {
+  const groupements = await prisma.groupementRecord.findMany({
+    orderBy: { id: 'asc' },
+    where: { id: { in: [GROUPEMENT, AUTRE_GROUPEMENT] } },
+  })
+  return groupements.map(({ structurePorteuseId }) => structurePorteuseId)
+}
+
+async function journalise(ecrire: () => Promise<unknown>): Promise<string> {
+  const runId = `test-2502-${randomUUID()}`
+  await contexteJournalisationMin.run(
+    {
+      actorId: undefined,
+      bufferTransaction: null,
+      clientTransaction: null,
+      ouverteAuxGroupements: false,
+      async resoudreSub() {
+        return Promise.resolve(SSO_ACTEUR)
+      },
+      runId,
+    },
+    ecrire
+  )
+  return runId
 }
 
 async function nettoyer(): Promise<void> {
@@ -383,6 +592,7 @@ async function nettoyer(): Promise<void> {
     where: { groupementId: { in: [GROUPEMENT, AUTRE_GROUPEMENT] } },
   })
   await prisma.groupementRecord.deleteMany({ where: { id: { in: [GROUPEMENT, AUTRE_GROUPEMENT] } } })
+  await prisma.utilisateurRecord.deleteMany({ where: { ssoId: SSO_ACTEUR } })
   await prisma.main_personne_affectations_emploi.deleteMany({
     where: { structure_administrative_id: { in: [SURVIVANTE, ABSORBEE] } },
   })

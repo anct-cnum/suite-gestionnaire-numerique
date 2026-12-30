@@ -10,6 +10,7 @@ import {
   creerUnePersonneAffectation,
   creerUneRegion,
   creerUneStructure,
+  creerUnGroupement,
   creerUnMembre,
   creerUnUtilisateur,
   referencesCoopVers,
@@ -28,6 +29,8 @@ const AC_ID_SOURCE = '22222222-2222-2222-2222-222222222222'
 const COOP_ID_CIBLE = '33333333-3333-3333-3333-333333333333'
 const TP_ID_SOURCE = 880011
 const TP_ID_CIBLE = 880012
+const RESEAU = 990051
+const AUTRE_RESEAU = 990052
 
 let personnesCreees: Array<number> = []
 
@@ -160,6 +163,69 @@ describe('transfert des notions d’une structure (repository Prisma)', () => {
     // THEN
     expect(result).toBe('collisionMembreGouvernance')
     await expect(structureIdDuMembre()).resolves.toBe(SOURCE)
+  })
+
+  it('reporte le rattachement et la structure de rattachement de la source supprimée en fin de transfert sur la cible (T5)', async () => {
+    // GIVEN une source qui ne porte qu'un contact (donc vidée par le transfert), rattachée au réseau et structure
+    // de rattachement de ce réseau.
+    await creerUneStructure({ id: SOURCE, nom: 'Structure transfert notions source', siret: '99001100000001' })
+    await creerUneStructure({ id: CIBLE, nom: 'Structure transfert notions cible', siret: '99001100000002' })
+    await creerUnReseau(RESEAU, { structurePorteuseId: SOURCE })
+    await rattacher(SOURCE, RESEAU)
+    await lierContact(SOURCE)
+
+    // WHEN
+    const result = await transferer(['contacts'])
+
+    // THEN
+    expect(result).toBe('OK')
+    await expect(estSupprimee(SOURCE)).resolves.toBe(true)
+    await expect(reseauActifDe(SOURCE)).resolves.toBeUndefined()
+    await expect(reseauActifDe(CIBLE)).resolves.toBe(RESEAU)
+    await expect(structureDeRattachementDu(RESEAU)).resolves.toBe(CIBLE)
+  })
+
+  it('laisse son rattachement et sa structure de rattachement à la source non supprimée, la cible inchangée (T6)', async () => {
+    // GIVEN une source qui garde un membre après le transfert de ses contacts.
+    await seedBase()
+    await creerUneStructure({ id: SOURCE, nom: 'Structure transfert notions source', siret: '99001100000001' })
+    await creerUneStructure({ id: CIBLE, nom: 'Structure transfert notions cible', siret: '99001100000002' })
+    await creerUnReseau(RESEAU, { structurePorteuseId: SOURCE })
+    await rattacher(SOURCE, RESEAU)
+    await creerUnMembre({ gouvernanceDepartementCode: DEPT, id: MEMBRE, structureId: SOURCE })
+    await lierContact(SOURCE)
+
+    // WHEN
+    const result = await transferer(['contacts'])
+
+    // THEN
+    expect(result).toBe('OK')
+    await expect(estSupprimee(SOURCE)).resolves.toBe(false)
+    await expect(reseauActifDe(SOURCE)).resolves.toBe(RESEAU)
+    await expect(reseauActifDe(CIBLE)).resolves.toBeUndefined()
+    await expect(structureDeRattachementDu(RESEAU)).resolves.toBe(SOURCE)
+  })
+
+  it('refuse le transfert qui supprimerait une source rattachée à un autre réseau que la cible, sans rien écrire', async () => {
+    // GIVEN
+    await creerUneStructure({ id: SOURCE, nom: 'Structure transfert notions source', siret: '99001100000001' })
+    await creerUneStructure({ id: CIBLE, nom: 'Structure transfert notions cible', siret: '99001100000002' })
+    await creerUnReseau(RESEAU)
+    await creerUnReseau(AUTRE_RESEAU)
+    await rattacher(SOURCE, RESEAU)
+    await rattacher(CIBLE, AUTRE_RESEAU)
+    await lierContact(SOURCE)
+
+    // WHEN
+    const result = await transferer(['contacts'])
+
+    // THEN
+    expect(result).toBe('structuresRattacheesADeuxReseaux')
+    await expect(estSupprimee(SOURCE)).resolves.toBe(false)
+    await expect(nombreDeContactsDe(SOURCE)).resolves.toBe(1)
+    await expect(reseauActifDe(SOURCE)).resolves.toBe(RESEAU)
+    await expect(reseauActifDe(CIBLE)).resolves.toBe(AUTRE_RESEAU)
+    await expect(nombreAudits()).resolves.toBe(0)
   })
 
   it('laisse remonter une erreur technique au lieu de la transformer en échec métier', async () => {
@@ -322,6 +388,34 @@ async function estSupprimee(id: number): Promise<boolean> {
   return structure?.deleted_at != null
 }
 
+async function creerUnReseau(id: number, override?: Readonly<{ structurePorteuseId: number }>): Promise<void> {
+  await creerUnGroupement({ ...override, id, nom: `Réseau transfert ${id}`, type: 'grand_reseau' })
+}
+
+async function rattacher(structureAdministrativeId: number, groupementId: number): Promise<void> {
+  await prisma.groupementStructureRecord.create({
+    data: { groupementId, origine: 'import', structureAdministrativeId },
+  })
+}
+
+async function reseauActifDe(structureAdministrativeId: number): Promise<number | undefined> {
+  const rattachement = await prisma.groupementStructureRecord.findFirst({
+    where: { detacheLe: null, structureAdministrativeId },
+  })
+  return rattachement?.groupementId
+}
+
+async function structureDeRattachementDu(groupementId: number): Promise<null | number | undefined> {
+  const groupement = await prisma.groupementRecord.findUnique({ where: { id: groupementId } })
+  return groupement?.structurePorteuseId
+}
+
+async function nombreDeContactsDe(structureAdministrativeId: number): Promise<number> {
+  return prisma.contact_structure_administrative.count({
+    where: { structure_administrative_id: structureAdministrativeId },
+  })
+}
+
 async function nombreAudits(): Promise<number> {
   const lignes = await prisma.$queryRaw<Array<{ total: bigint }>>`
     SELECT COUNT(*) AS total FROM audit.structure_merge_log
@@ -370,6 +464,8 @@ async function nettoyer(): Promise<void> {
   await prisma.$executeRaw`
     DELETE FROM audit.structure_merge_log WHERE dag_id = 'min-ui-transfert' AND loser_id IN (${SOURCE}, ${CIBLE})
   `
+  await prisma.groupementStructureRecord.deleteMany({ where: { groupementId: { in: [RESEAU, AUTRE_RESEAU] } } })
+  await prisma.groupementRecord.deleteMany({ where: { id: { in: [RESEAU, AUTRE_RESEAU] } } })
   await prisma.main_personne_affectations_emploi.deleteMany({
     where: { structure_administrative_id: { in: [SOURCE, CIBLE] } },
   })

@@ -21,6 +21,8 @@ const MESSAGES_ECHEC: Readonly<Record<TransfertNotionsFailure, string>> = {
     'Un identifiant source (Idposte ou Aidants Connect) entre en collision avec la structure cible',
   collisionMembreGouvernance: 'La structure cible est déjà membre d’une gouvernance de la structure source',
   structureIntrouvable: 'Structure introuvable ou déjà supprimée',
+  structuresRattacheesADeuxReseaux:
+    'La structure source, supprimée par ce transfert, et la structure cible sont rattachées à deux réseaux différents. Détachez d’abord l’une des deux de son réseau, puis transférez.',
   transfertImpossibleMemeStructure: 'La structure source et la structure cible sont identiques',
 }
 

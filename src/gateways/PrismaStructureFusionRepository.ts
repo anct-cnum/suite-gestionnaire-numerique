@@ -1,4 +1,11 @@
-import { deplacerNotionsDansTransaction, soumettreSoftDelete, TOUTES_NOTIONS } from './shared/deplacerNotions'
+import {
+  deplacerNotionsDansTransaction,
+  lireLesRattachementsAuReseau,
+  rattacheesADeuxReseaux,
+  reporterLesRattachements,
+  soumettreSoftDelete,
+  TOUTES_NOTIONS,
+} from './shared/deplacerNotions'
 import { journaliserDeleteBrut, journaliserUpdateBrut } from './shared/journalisationMin'
 import { Prisma } from '../../prisma/generated/client'
 import prisma from '../../prisma/prismaClient'
@@ -11,8 +18,9 @@ const DELAI_DE_TRANSACTION_MS = 300_000
 // transfère aussi les ids de source tp/ac — correctif du bug d'abandon — l'uuid coop quand la
 // survivante n'en porte pas, sinon il est abandonné et tracé, et repointe les références coop —
 // bascule ADR-002 : la coop pointe la SA par id int), balayer les FK résiduelles non rattachées à
-// une notion (affectations source='min'…), puis soft-delete l'absorbée. La survivante conserve
-// TOUS ses champs descriptifs (aucun import depuis l'absorbée).
+// une notion (affectations source='min'…), reporter le rattachement au réseau et la structure de
+// rattachement des groupements (#2502), puis soft-delete l'absorbée. La survivante conserve TOUS ses
+// champs descriptifs (aucun import depuis l'absorbée).
 export class PrismaStructureFusionRepository implements StructureFusionRepository {
   async fusionner(fusion: Fusion): ResultAsync<FusionFailure> {
     try {
@@ -51,6 +59,11 @@ export class PrismaStructureFusionRepository implements StructureFusionRepositor
     if (absorbee.denomination_antenne === null && survivante.denomination_antenne !== null) {
       return 'fusionImpossibleCanoniqueDansAntenne'
     }
+    // Refus avant toute écriture : une transaction dont le callback rend un échec est tout de même validée.
+    const rattachements = await lireLesRattachementsAuReseau(tx, idAbsorbee, idSurvivante)
+    if (rattacheesADeuxReseaux(rattachements)) {
+      return 'structuresRattacheesADeuxReseaux'
+    }
 
     // Déplacement des notions (ids de source et références coop inclus) + gardes C1/C2 du moteur partagé.
     const resultat = await deplacerNotionsDansTransaction(tx, {
@@ -64,7 +77,7 @@ export class PrismaStructureFusionRepository implements StructureFusionRepositor
 
     // Balayage des FK résiduelles que les notions ne couvrent pas (affectations source='min'…).
     await this.#repointerAffectationsResiduelles(tx, idSurvivante, idAbsorbee)
-    await this.#reporterRattachementAuReseau(tx, idSurvivante, idAbsorbee)
+    await reporterLesRattachements(tx, idAbsorbee, idSurvivante, rattachements)
     await soumettreSoftDelete(tx, idAbsorbee, parUtilisateur)
     await this.#journaliserSucces(tx, fusion, survivante, absorbee, resultat.referencesCoop)
 
@@ -146,29 +159,6 @@ export class PrismaStructureFusionRepository implements StructureFusionRepositor
       `,
       async () =>
         tx.$executeRaw`DELETE FROM main.personne_affectations_emploi WHERE structure_administrative_id = ${idAbsorbee}`
-    )
-  }
-
-  // Une structure appartient à un réseau au plus (#2373) : la survivante reprend le rattachement de
-  // l'absorbée (ou son détachement) si elle n'en a pas, sinon elle garde le sien.
-  async #reporterRattachementAuReseau(
-    tx: Prisma.TransactionClient,
-    idSurvivante: number,
-    idAbsorbee: number
-  ): Promise<void> {
-    const aReporter = Prisma.sql`
-      gs.structure_administrative_id = ${idAbsorbee}
-      AND NOT EXISTS (
-        SELECT 1 FROM main.groupement_structure s WHERE s.structure_administrative_id = ${idSurvivante}
-      )
-    `
-    await journaliserUpdateBrut(
-      tx,
-      'main.groupement_structure',
-      Prisma.sql`SELECT to_jsonb(gs.*) AS ligne FROM main.groupement_structure gs WHERE ${aReporter}`,
-      async () => tx.$executeRaw`
-        UPDATE main.groupement_structure gs SET structure_administrative_id = ${idSurvivante} WHERE ${aReporter}
-      `
     )
   }
 }

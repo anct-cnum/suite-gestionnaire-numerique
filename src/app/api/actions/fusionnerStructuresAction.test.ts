@@ -54,6 +54,25 @@ describe('fusionner des structures action', () => {
     expect(handle).not.toHaveBeenCalled()
   })
 
+  it('explique le refus de fusionner deux structures rattachées à deux réseaux différents (#2502)', async () => {
+    // GIVEN
+    vi.spyOn(ssoGateway, 'getSessionUtilisateurId').mockResolvedValueOnce(1)
+    vi.spyOn(PrismaUtilisateurLoader.prototype, 'findById').mockResolvedValueOnce(utilisateurReadModelFactory())
+    vi.spyOn(FusionnerStructures.prototype, 'handle').mockResolvedValueOnce('structuresRattacheesADeuxReseaux')
+
+    // WHEN
+    const messages = await fusionnerStructuresAction({
+      idsAbsorbees: [7],
+      idSurvivante: 3,
+      path: '/structures-doublons/comparer?ids=3,7',
+    })
+
+    // THEN
+    expect(messages).toStrictEqual([
+      'Structure 7 : Les deux structures sont rattachées à deux réseaux différents. Détachez d’abord l’une des deux de son réseau, puis fusionnez-les.',
+    ])
+  })
+
   it('renvoie une erreur de validation quand aucune structure à absorber n’est fournie', async () => {
     // WHEN
     const messages = await fusionnerStructuresAction({

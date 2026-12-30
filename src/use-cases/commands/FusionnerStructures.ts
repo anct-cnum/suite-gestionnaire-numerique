@@ -46,6 +46,8 @@ export type FusionFailure =
   | 'fusionImpossibleCanoniqueDansAntenne'
   | 'fusionImpossibleMemeStructure'
   | 'structureIntrouvable'
+  // Les deux structures sont rattachées à deux réseaux différents : il faut d'abord détacher l'une des deux (#2502).
+  | 'structuresRattacheesADeuxReseaux'
 
 type Command = Readonly<{
   idAbsorbee: number
