@@ -97,29 +97,43 @@ function Recapitulatif({ structure }: Readonly<{ structure: StructureARattacherV
   const nonRenseigne = 'Non renseigné'
 
   return (
-    <div className="fr-card fr-card--no-arrow fr-mb-3w">
-      <div className="fr-card__body">
-        <div className="fr-card__content fr-py-3w">
-          <dl className="fr-m-0">
-            <dt className="fr-text-mention--grey">Numéro SIRET/RIDET</dt>
-            <dd className="fr-ml-0 fr-mb-1w">{identifiant()}</dd>
-            <dt className="fr-text-mention--grey">Typologie</dt>
-            <dd className="fr-ml-0 fr-mb-1w">{structure.typologie}</dd>
-            <dt className="fr-text-mention--grey">Adresse</dt>
-            <dd className="fr-ml-0 fr-mb-1w">{structure.adresse}</dd>
-            <dt className="fr-text-mention--grey">Contact référent</dt>
-            <dd className="fr-ml-0 fr-mb-0">
-              {structure.contactReferent === null ? (
-                nonRenseigne
-              ) : (
-                <>
-                  {structure.contactReferent.nomEtFonction}
-                  <br />
-                  {structure.contactReferent.email}
-                </>
-              )}
-            </dd>
-          </dl>
+    // Le bouton « Ajouter au réseau » reste visible sans défiler (#2503) : la carte DSFR prend toute la hauteur de son
+    // parent, la grille la ramène à celle de son contenu ; libellé et valeur partagent une ligne.
+    <div className="fr-grid-row fr-mb-3w">
+      <div className="fr-col-12">
+        <div className="fr-card fr-card--no-arrow">
+          <div className="fr-card__body">
+            <div className="fr-card__content fr-py-2w">
+              <dl className="fr-m-0">
+                <div className="fr-grid-row fr-mb-1v">
+                  <dt className="fr-col-12 fr-col-md-4 fr-text-mention--grey">Numéro SIRET/RIDET</dt>
+                  <dd className="fr-col-12 fr-col-md-8 fr-m-0">{identifiant()}</dd>
+                </div>
+                <div className="fr-grid-row fr-mb-1v">
+                  <dt className="fr-col-12 fr-col-md-4 fr-text-mention--grey">Typologie</dt>
+                  <dd className="fr-col-12 fr-col-md-8 fr-m-0">{structure.typologie}</dd>
+                </div>
+                <div className="fr-grid-row fr-mb-1v">
+                  <dt className="fr-col-12 fr-col-md-4 fr-text-mention--grey">Adresse</dt>
+                  <dd className="fr-col-12 fr-col-md-8 fr-m-0">{structure.adresse}</dd>
+                </div>
+                <div className="fr-grid-row">
+                  <dt className="fr-col-12 fr-col-md-4 fr-text-mention--grey">Contact référent</dt>
+                  <dd className="fr-col-12 fr-col-md-8 fr-m-0">
+                    {structure.contactReferent === null ? (
+                      nonRenseigne
+                    ) : (
+                      <>
+                        {structure.contactReferent.nomEtFonction}
+                        <br />
+                        {structure.contactReferent.email}
+                      </>
+                    )}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          </div>
         </div>
       </div>
     </div>
