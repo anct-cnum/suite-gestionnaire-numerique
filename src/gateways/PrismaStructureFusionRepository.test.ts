@@ -147,8 +147,9 @@ describe('fusion de structures (repository Prisma)', () => {
     await creerDeuxReseaux()
     await creerUneStructure({ id: SURVIVANTE, nom: 'SURVIVANTE', siret: '99002100000001' })
     await creerUneStructure({ denomination_antenne: 'Antenne', id: ABSORBEE, nom: 'ABSORBEE', siret: '99002100000002' })
-    await rattacher(ABSORBEE, absorbee)
+    // La ligne de la survivante est créée d'abord : les lignes lues ne doivent pas être prises dans leur ordre.
     await Promise.all(survivante.map(async (rattachement) => rattacher(SURVIVANTE, rattachement)))
+    await rattacher(ABSORBEE, absorbee)
 
     // WHEN
     const result = await fusionner()
